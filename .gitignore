@@ -5,3 +5,10 @@ dist/
 .env.*
 !.env.example
 .playwright-cli/
+.firebase/
+firebase-debug.log*
+firestore-debug.log*
+*.pem
+*.key
+**/*serviceAccount*.json
+**/*service-account*.json

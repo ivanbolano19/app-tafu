@@ -2,18 +2,14 @@
   "version": "0.2.0",
   "configurations": [
     {
-      "name": "Abrir Tafu",
+      "name": "Tafu · Desarrollo",
       "type": "node",
       "request": "launch",
-      "program": "${workspaceFolder}/scripts/launcher.mjs",
+      "program": "${workspaceFolder}/node_modules/vite/bin/vite.js",
+      "args": ["--host", "0.0.0.0"],
       "cwd": "${workspaceFolder}",
       "console": "integratedTerminal",
-      "env": {
-        "HOST": "0.0.0.0",
-        "PORT": "4180",
-        "TAFU_LAN": "1",
-        "ONNXRUNTIME_NODE_INSTALL_CUDA": "skip"
-      }
+      "env": { "TAFU_LAN": "1" }
     }
   ]
 }

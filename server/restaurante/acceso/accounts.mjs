@@ -1,52 +1,41 @@
 import { randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
 import { promisify } from 'node:util';
 import { field, fail, slug } from '../../compartido/http.mjs';
+import { clientAddress, limiter, production } from '../../compartido/security.mjs';
 
 const derive = promisify(scrypt);
 const dummySalt = randomBytes(16).toString('hex');
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const sessionTime = 12 * 60 * 60 * 1000;
-const hex = () => randomBytes(24).toString('hex');
 
-export const publicRestaurant = restaurant => {
+export function publicRestaurant(restaurant) {
   const { account, ...profile } = restaurant;
   return profile;
-};
+}
 
 function cookie(req, token, age) {
-  const secure = req.socket.encrypted || process.env.TAFU_PUBLIC_URL?.startsWith('https://');
+  const secure = production || req.socket.encrypted || process.env.TAFU_PUBLIC_URL?.startsWith('https://');
   return `tafu_restaurant=${token}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${age}${secure ? '; Secure' : ''}`;
 }
 
+function sessionId(req) {
+  return /(?:^|;\s*)tafu_restaurant=([a-f0-9]{48})(?:;|$)/.exec(req.headers.cookie || '')?.[1];
+}
+
 export function accounts(store) {
-  const sessions = new Map();
-  const attempts = new Map();
+  const limit = limiter();
 
-  function sessionId(req) {
-    return /(?:^|;\s*)tafu_restaurant=([a-f0-9]{48})(?:;|$)/.exec(req.headers.cookie || '')?.[1];
-  }
-
-  function start(req, res, restaurant) {
-    const now = Date.now();
-    for (const [key, value] of sessions) if (value.expires <= now) sessions.delete(key);
-    sessions.delete(sessionId(req));
-    const token = hex();
-    sessions.set(token, { id: restaurant.id, expires: now + sessionTime });
+  async function start(req, res, id) {
+    const previous = sessionId(req);
+    if (previous) await store.deleteSession(previous);
+    const token = randomBytes(24).toString('hex');
+    await store.putSession(token, id, Date.now() + sessionTime);
     res.setHeader('Set-Cookie', cookie(req, token, sessionTime / 1000));
-    return publicRestaurant(restaurant);
-  }
-
-  function limit(key, max, seconds) {
-    const now = Date.now();
-    for (const [address, entry] of attempts) if (entry.expires <= now) attempts.delete(address);
-    const entry = attempts.get(key) || { count: 0, expires: now + seconds * 1000 };
-    if (entry.count >= max || (attempts.size >= 10000 && !attempts.has(key))) fail(429, 'Espera un momento antes de volver a intentarlo.');
-    attempts.set(key, { ...entry, count: entry.count + 1 });
   }
 
   return {
     async register(req, res, data) {
-      limit('register:' + req.socket.remoteAddress, 12, 900);
+      limit('register:' + clientAddress(req), 12, 900);
       const name = field(data.name, 80);
       const email = field(data.email, 160).toLowerCase();
       const handle = slug(data.slug || name);
@@ -56,40 +45,39 @@ export function accounts(store) {
       }
       const salt = randomBytes(16).toString('hex');
       const passwordHash = (await derive(password, salt, 64)).toString('hex');
-      const state = store.read();
-      if (state.restaurants.some(r => r.account.email === email || r.slug === handle)) {
-        fail(409, 'El correo o el enlace de la carta ya está en uso.');
-      }
       const restaurant = {
         id: randomBytes(12).toString('hex'), slug: handle, name, location: '', description: '',
         image: '', whatsapp: '', delivery: false, published: false, categories: [], dishes: [],
         account: { email, salt, passwordHash }
       };
-      store.save({ ...state, restaurants: [...state.restaurants, restaurant] });
-      return start(req, res, restaurant);
+      await store.register(restaurant);
+      await start(req, res, restaurant.id);
+      return publicRestaurant(restaurant);
     },
     async login(req, res, data) {
-      limit('login:' + req.socket.remoteAddress, 25, 300);
+      limit('login:' + clientAddress(req), 25, 300);
       const email = field(data.email, 160).toLowerCase();
       const password = typeof data.password === 'string' && data.password.length <= 128 ? data.password : '';
-      const restaurant = store.read().restaurants.find(r => r.account.email === email);
-      const candidate = await derive(password, restaurant?.account.salt || dummySalt, 64);
-      if (!restaurant || !timingSafeEqual(candidate, Buffer.from(restaurant.account.passwordHash, 'hex'))) {
+      const credentials = await store.login(email);
+      const candidate = await derive(password, credentials?.salt || dummySalt, 64);
+      if (!credentials || !timingSafeEqual(candidate, Buffer.from(credentials.passwordHash, 'hex'))) {
         fail(401, 'El correo o la contraseña no coinciden.');
       }
-      return start(req, res, restaurant);
+      const scope = await store.scope(credentials.id, ['categories', 'dishes']);
+      const profile = scope?.read().restaurants.find(r => r.id === credentials.id);
+      if (!profile) fail(401, 'La cuenta no está disponible.');
+      await start(req, res, credentials.id);
+      return publicRestaurant(profile);
     },
-    required(req) {
+    async required(req) {
       const token = sessionId(req);
-      const session = sessions.get(token);
-      if (!session || session.expires <= Date.now()) {
-        sessions.delete(token);
-        fail(401, 'Inicia sesión para abrir el panel.');
-      }
-      return store.read().restaurants.find(r => r.id === session.id);
+      const restaurantId = token && await store.getSession(token);
+      if (!restaurantId) fail(401, 'Inicia sesión para abrir el panel.');
+      return restaurantId;
     },
-    logout(req, res) {
-      sessions.delete(sessionId(req));
+    async logout(req, res) {
+      const token = sessionId(req);
+      if (token) await store.deleteSession(token);
       res.setHeader('Set-Cookie', cookie(req, '', 0));
     }
   };

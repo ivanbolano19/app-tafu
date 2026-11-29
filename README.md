@@ -4,7 +4,7 @@ Carta móvil y gestión de pedidos para restaurantes. Cada negocio registra su c
 
 ## Abrir en Windows
 
-Haz doble clic en **Abrir Tafu.cmd** o abre **tafu-app.code-workspace** en VS Code y pulsa **F5** con la configuración **Abrir Tafu**. El launcher usa Node.js 22.12 o superior, instala las dependencias cuando hace falta, compila el proyecto y abre el navegador en `http://127.0.0.1:4180`. Mantén abierta la terminal mientras usas la app. Para servir solo en tu equipo, ejecuta `"Abrir Tafu.cmd" --local` desde CMD.
+Haz doble clic en **Abrir Tafu.cmd**. Para depurar en VS Code, abre **tafu-app.code-workspace**, instala las dependencias con `npm ci` y pulsa **F5** con **Tafu · Desarrollo**. El launcher de Windows usa Node.js 22.12 o superior, instala las dependencias cuando hace falta, compila el proyecto y abre el navegador en `http://127.0.0.1:4180`. Mantén abierta la terminal mientras usas la app. Para servir solo en tu equipo, ejecuta `"Abrir Tafu.cmd" --local` desde CMD.
 
 1. Registra tu restaurante con correo y contraseña. El enlace queda bajo `/carta/<nombre>`.
 2. En **Catálogo**, crea las categorías, ordénalas y agrega tus productos con nombre, descripción, precio y foto. Tafu procesa la foto y muestra una vista previa con el fondo transparente. Puedes cambiarla o subir un PNG con transparencia.
@@ -31,3 +31,8 @@ La portada lista las cartas publicadas. Un enlace de mesa abre la carta directam
 
 - [Carpetas del workspace](docs/ESTRUCTURA.md)
 - [Caja, plantilla POS y conexión de facturación electrónica](docs/FACTURACION.md)
+
+## Desarrollo remoto y web pública
+
+- [Codespaces, Firebase, Cloud Run y operación](docs/PRODUCCION.md)
+- [Controles y revisión de seguridad](docs/SEGURIDAD.md)

@@ -2,11 +2,9 @@
   "version": "2.0.0",
   "tasks": [
     {
-      "label": "Abrir Tafu",
-      "type": "process",
-      "command": "cmd.exe",
-      "args": ["/d", "/c", "Abrir Tafu.cmd"],
-      "options": { "cwd": "${workspaceFolder}" },
+      "label": "Compilar Tafu",
+      "type": "npm",
+      "script": "build",
       "group": { "kind": "build", "isDefault": true },
       "problemMatcher": []
     }

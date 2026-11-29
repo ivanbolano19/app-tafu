@@ -1,0 +1,9 @@
+.git
+node_modules
+dist
+.tafu
+.env*
+**/*serviceAccount*.json
+**/*service-account*.json
+*.pem
+*.key

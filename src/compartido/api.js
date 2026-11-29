@@ -3,10 +3,11 @@ export const clean = value => value.normalize('NFD').replace(/\p{Diacritic}/gu, 
 export const slug = value => clean(value).replace(/[^a-z0-9]+/g, '-').slice(0, 65).replace(/^-+|-+$/g, '');
 
 export async function api(path, { method = 'GET', data, file, signal } = {}) {
-  const options = { method, signal };
+  const options = { method, signal, headers: {} };
+  if (!['GET', 'HEAD'].includes(method)) options.headers['X-Tafu-Request'] = '1';
   if (file) options.body = file;
   else if (data) {
-    options.headers = { 'Content-Type': 'application/json' };
+    options.headers['Content-Type'] = 'application/json';
     options.body = JSON.stringify(data);
   }
   const response = await fetch('/api' + path, options);

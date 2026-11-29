@@ -2,13 +2,14 @@ import { createHash, randomBytes } from 'node:crypto';
 import { mkdir, readFile, writeFile, rename } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import sharp from 'sharp';
-import { dataDirectory, uploads } from '../../compartido/storage.mjs';
+import { dataDirectory } from '../../compartido/storage.mjs';
 import { fail } from '../../compartido/http.mjs';
 
 const side = 320;
 const modelHash = '309c8469258dda742793dce0ebea8e6dd393174f89934733ecc8b14c76f4ddd8';
 const modelUrl = 'https://github.com/danielgatis/rembg/releases/download/v0.0.0/u2netp.onnx';
-const modelPath = resolve(dataDirectory, 'models', 'u2netp.onnx');
+const modelDirectory = process.env.TAFU_MODEL_DIR || resolve(dataDirectory, 'models');
+const modelPath = resolve(modelDirectory, 'u2netp.onnx');
 let model;
 let processing = 0;
 
@@ -23,7 +24,7 @@ export async function prepareModel() {
   if (!result.ok) throw new Error('No se pudo descargar U²-Net.');
   const buffer = Buffer.from(await result.arrayBuffer());
   if (!validModel(buffer)) throw new Error('El archivo de U²-Net no coincide con la suma esperada.');
-  await mkdir(resolve(dataDirectory, 'models'), { recursive: true });
+  await mkdir(modelDirectory, { recursive: true });
   const temporary = modelPath + '.' + randomBytes(5).toString('hex') + '.tmp';
   await writeFile(temporary, buffer);
   await rename(temporary, modelPath);
@@ -98,7 +99,7 @@ async function removeBackground(source) {
   return sharp(rgba, { raw: { width, height, channels: 4 } }).extract(crop).webp({ quality: 88 }).toBuffer();
 }
 
-export async function savePhoto(restaurant, input, cutout) {
+export async function savePhoto(media, owner, input, cutout) {
   if (processing >= 3) fail(429, 'Hay fotos procesándose. Intenta en unos segundos.');
   processing++;
   try {
@@ -111,11 +112,9 @@ export async function savePhoto(restaurant, input, cutout) {
     try { source = await file.rotate().toColourspace('srgb').resize({ width: 1050, height: 1050, fit: 'inside', withoutEnlargement: true }).png().toBuffer(); }
     catch { fail(400, 'No se pudo leer la foto. Prueba con JPG o PNG.'); }
     const result = cutout ? await removeBackground(source) : await sharp(source).webp({ quality: 88 }).toBuffer();
-    const folder = resolve(uploads, restaurant.id);
     const name = randomBytes(12).toString('hex') + '.webp';
-    await mkdir(folder, { recursive: true });
-    await writeFile(resolve(folder, name), result, { flag: 'wx' });
-    return `/uploads/${restaurant.id}/${name}`;
+    await media.put(owner, name, result);
+    return `/uploads/${owner}/${name}`;
   } finally {
     processing--;
   }

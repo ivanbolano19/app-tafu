@@ -1,10 +1,17 @@
+import { production } from '../../compartido/security.mjs';
 import { fail, field } from '../../compartido/http.mjs';
 import { receiptFor, setFiscal } from './comprobantes.mjs';
 
 const types = ['factura_electronica', 'pos_electronico'];
 const endpoint = process.env.TAFU_DIAN_BRIDGE_URL;
 const key = process.env.TAFU_DIAN_BRIDGE_TOKEN;
-export const bridgeReady = Boolean(endpoint && key && /^https:\/\//i.test(endpoint));
+const bridgeReady = Boolean(endpoint && key && /^https:\/\//i.test(endpoint));
+const issuers = new Map((process.env.TAFU_DIAN_ISSUERS || '').split(',').filter(Boolean).map(entry => {
+  const [id, taxId] = entry.trim().split('=');
+  if (!/^[a-f0-9]{24}$/.test(id) || !/^[0-9-]{4,24}$/.test(taxId || '')) throw new Error('TAFU_DIAN_ISSUERS contiene un emisor inválido.');
+  return [id, taxId];
+}));
+export const isBridgeReady = restaurant => bridgeReady && (!production || issuers.get(restaurant.id) === restaurant.billing?.taxId);
 const inFlight = new Set();
 
 function fiscalData(input) {
@@ -31,20 +38,20 @@ export async function fiscalDocument(store, restaurant, id, input) {
   if (input.action === 'registrar') {
     const result = { type, status: 'registrado', ...fiscalData(input), updatedAt: new Date().toISOString() };
     distinct(store, restaurant, receipt, result);
-    return setFiscal(store, restaurant, id, result);
+    return await setFiscal(store, restaurant, id, result);
   }
   if (input.action !== 'enviar') fail(400, 'Selecciona cómo registrar el documento.');
-  if (!bridgeReady) fail(409, 'Configura la conexión del proveedor para solicitar emisión electrónica.');
+  if (!isBridgeReady(restaurant) || (production && issuers.get(restaurant.id) !== receipt.issuer.taxId)) fail(409, 'El emisor de esta venta necesita autorización del proveedor.');
   if (!receipt.issuer.legalName || !receipt.issuer.taxId || !receipt.issuer.address || !receipt.issuer.city) fail(400, 'El comprobante necesita los datos completos del emisor.');
   const reference = 'tafu-' + receipt.id + '-' + type;
   inFlight.add(id);
   try {
-    setFiscal(store, restaurant, id, { type, status: 'pendiente', reference, updatedAt: new Date().toISOString() });
+    await setFiscal(store, restaurant, id, { type, status: 'pendiente', reference, updatedAt: new Date().toISOString() });
     const response = await fetch(endpoint, {
       method: 'POST', redirect: 'error', signal: AbortSignal.timeout(12000),
       headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key, 'Idempotency-Key': reference },
       body: JSON.stringify({
-        reference, type, issuer: receipt.issuer, buyer: receipt.buyer, items: receipt.items, issuedAt: receipt.issuedAt,
+        reference, type, restaurantId: restaurant.id, issuer: receipt.issuer, buyer: receipt.buyer, items: receipt.items, issuedAt: receipt.issuedAt,
         orderId: receipt.orderId, payment: receipt.payment, base: receipt.base, taxes: receipt.taxes, total: receipt.total
       })
     });
@@ -52,14 +59,14 @@ export async function fiscalDocument(store, restaurant, id, input) {
     const result = await response.json();
     if (result.status === 'pendiente') return receiptFor(store, restaurant, id);
     if (result.status === 'rechazado') {
-      return setFiscal(store, restaurant, id, { type, status: 'rechazado', reference, message: field(result.message, 300), updatedAt: new Date().toISOString() });
+      return await setFiscal(store, restaurant, id, { type, status: 'rechazado', reference, message: field(result.message, 300), updatedAt: new Date().toISOString() });
     }
     if (result.status !== 'validado') fail(502, 'El proveedor devolvió un estado desconocido.');
     const approved = { type, status: 'validado', reference, ...fiscalData(result), updatedAt: new Date().toISOString() };
     distinct(store, restaurant, receipt, approved);
-    return setFiscal(store, restaurant, id, approved);
+    return await setFiscal(store, restaurant, id, approved);
   } catch (error) {
-    if (error.status >= 500) throw error;
+    if (error.status) throw error;
     fail(502, 'Falta confirmación del proveedor. Puedes reintentar con la misma referencia.');
   } finally {
     inFlight.delete(id);

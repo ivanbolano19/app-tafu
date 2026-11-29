@@ -7,14 +7,14 @@ const transitions = {
   listo: ['entregado', 'cancelado']
 };
 
-export function updateOrder(store, restaurant, id, input) {
+export async function updateOrder(store, restaurant, id, input) {
   const state = store.read();
   const order = state.orders.find(o => o.restaurantId === restaurant.id && o.id === id);
   if (!order) fail(404, 'Pedido no encontrado.');
   if (input.status === 'cancelado' && order.receiptNumber) fail(409, 'El pedido ya tiene un cobro en caja.');
   if (!transitions[order.status]?.includes(input.status)) fail(409, 'El pedido cambió de estado. Actualiza el panel.');
   const next = { ...order, status: input.status };
-  store.save({ ...state, orders: state.orders.map(o => o.id === id ? next : o) });
+  await store.save({ ...state, orders: state.orders.map(o => o.id === id ? next : o) });
   return next;
 }
 

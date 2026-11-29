@@ -47,7 +47,7 @@ export function receiptFor(store, restaurant, id) {
   return receipt;
 }
 
-export function recordSale(store, restaurant, input) {
+export async function recordSale(store, restaurant, input) {
   const state = store.read();
   const receipts = state.receipts ?? [];
   if (typeof input.requestId !== 'string' || !/^[a-f0-9-]{36}$/i.test(input.requestId)) fail(400, 'No se pudo identificar el cobro.');
@@ -87,18 +87,18 @@ export function recordSale(store, restaurant, input) {
     issuedAt: new Date().toISOString(), issuer, buyer, items, ...resumen(items)
   };
   const chargedOrder = { ...order, receiptId: captured.id, receiptNumber: number };
-  store.save({
+  await store.save({
     ...state, receipts: [captured, ...receipts],
     orders: input.orderId ? state.orders.map(item => item.id === order.id ? chargedOrder : item) : [chargedOrder, ...state.orders]
   });
   return captured;
 }
 
-export function setFiscal(store, restaurant, id, fiscal) {
+export async function setFiscal(store, restaurant, id, fiscal) {
   const state = store.read();
   const receipt = receiptFor(store, restaurant, id);
   const updated = { ...receipt, fiscal };
-  store.save({
+  await store.save({
     ...state,
     receipts: state.receipts.map(item => item.id === id ? updated : item),
     orders: state.orders.map(item => item.id === receipt.orderId ? { ...item, fiscalNumber: fiscal.number || '', fiscalStatus: fiscal.status } : item)

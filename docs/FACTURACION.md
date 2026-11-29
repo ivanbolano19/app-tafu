@@ -14,9 +14,9 @@ La DIAN exige habilitación para factura electrónica de venta y para los docume
 
 ## Conectar una solución de emisión
 
-Un servicio adaptador conecta Tafu con el proveedor habilitado que el negocio elija. Configura `TAFU_DIAN_BRIDGE_URL` y `TAFU_DIAN_BRIDGE_TOKEN` en el servidor. La URL debe usar HTTPS. Mantén el token fuera del repo. Tafu activa **Solicitar emisión al proveedor** al detectar ambas variables.
+Un servicio adaptador conecta Tafu con el proveedor habilitado que el negocio elija. Configura `TAFU_DIAN_BRIDGE_URL` y `TAFU_DIAN_BRIDGE_TOKEN` en el servidor. La URL debe usar HTTPS. En producción, configura `TAFU_DIAN_ISSUERS` como una lista `idRestaurante=NIT` separada por comas, con emisores aprobados por el operador. Mantén el token fuera del repo. Tafu activa **Solicitar emisión al proveedor** al detectar ambas variables.
 
-Tafu envía un POST JSON con autorización Bearer y encabezado `Idempotency-Key`. El cuerpo contiene `reference`, `type`, `issuer`, `buyer`, `items`, `issuedAt`, `orderId`, `payment`, `base`, `taxes` y `total`. El campo `type` admite `factura_electronica` o `pos_electronico`. Los importes se expresan en COP y las tarifas de impuestos en puntos básicos. La referencia se conserva al reintentar.
+Tafu envía un POST JSON con autorización Bearer y encabezado `Idempotency-Key`. El cuerpo contiene `reference`, `type`, `restaurantId`, `issuer`, `buyer`, `items`, `issuedAt`, `orderId`, `payment`, `base`, `taxes` y `total`. El campo `type` admite `factura_electronica` o `pos_electronico`. Los importes se expresan en COP y las tarifas de impuestos en puntos básicos. La referencia se conserva al reintentar.
 
 El adaptador debe identificar al emisor autorizado, traducir al formato del proveedor, gestionar la numeración fiscal, enviar a validación y entregar el documento oficial según el flujo de ese proveedor. Debe responder de forma idempotente a una misma referencia, incluso si cambia el estado entre llamadas. Respuestas JSON válidas:
 

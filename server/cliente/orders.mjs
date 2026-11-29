@@ -7,7 +7,7 @@ import { lineas, total } from './lineas.mjs';
 const pesos = new Intl.NumberFormat('es-CO');
 const money = amount => 'COP ' + pesos.format(amount);
 
-export function makeOrder(store, restaurant, input) {
+export async function makeOrder(store, restaurant, input) {
   const state = store.read();
   if (typeof input.requestId !== 'string' || !/^[a-f0-9-]{36}$/i.test(input.requestId)) fail(400, 'No se pudo identificar el pedido.');
   const existing = state.orders.find(o => o.restaurantId === restaurant.id && o.requestId === input.requestId);
@@ -42,6 +42,6 @@ export function makeOrder(store, restaurant, input) {
     ].join('\n');
     order.whatsappUrl = 'https://wa.me/' + restaurant.whatsapp + '?text=' + encodeURIComponent(message);
   }
-  store.save({ ...state, orders: [order, ...state.orders] });
+  await store.save({ ...state, orders: [order, ...state.orders] });
   return { order, created: true };
 }
