@@ -61,6 +61,7 @@
   .cutout-card .card-caption { padding: 10px 33px 12px 9px; }
   .cutout-card .card-caption strong { min-height: 2.18em; }
   .cutout-card .card-caption .price { white-space: nowrap; }
+  .add { width: 34px; height: 34px; right: 7px; bottom: 7px; }
   .cutout-card .add { width: 31px; height: 31px; }
 }
 
@@ -71,7 +72,3 @@
 .product-variants { border: 1px solid var(--line); border-radius: 10px; min-inline-size: 0; padding: 10px; }
 .product-variants { margin: 12px 0; }
 .product-variants .filters { margin: 0; }
-@media (max-width: 600px) {
-  .add { width: 34px; height: 34px; right: 7px; bottom: 7px; }
-  .cutout-card .add { width: 31px; height: 31px; }
-}
