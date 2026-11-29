@@ -45,4 +45,3 @@ export function slug(value) {
 export const tablePattern = /^[\p{L}\p{N}][\p{L}\p{N} -]{0,11}$/u;
 export const phonePattern = /^[1-9]\d{7,14}$/;
 export const digits = value => field(value, 30).replace(/[\s()+-]/g, '');
-export const photoPattern = /^\/uploads\/([a-f0-9]{24})\/([a-f0-9]{24})\.webp$/;

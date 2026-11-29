@@ -1,3 +1,4 @@
+import './panel.css';
 import Pos from './pos/Pos.jsx';
 import Access from './acceso/Access.jsx';
 import React, { useEffect, useState } from 'react';

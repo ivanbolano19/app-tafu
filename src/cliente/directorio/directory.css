@@ -14,10 +14,5 @@
 .directory-business { margin: 30px 0 60px; padding: 22px; border-radius: 16px; background: #f1ded1; display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
 .directory-business div { flex: 1 1 220px; }
 .directory-business p { margin-top: 7px; }
-.restaurant-entry, .restaurant-header { color: #fff9f3; background: #773b2c; border-color: #773b2c; }
+.restaurant-entry { color: #fff9f3; background: #773b2c; border-color: #773b2c; }
 .restaurant-entry:hover { color: #fff9f3; background: #5e2d21; }
-.restaurant-header { width: 100%; }
-.restaurant-header .brand, .restaurant-header .secondary { color: #fff9f3; }
-.restaurant-header .secondary:hover { color: var(--ink); }
-.restaurant-header .site-header { min-height: 88px; }
-.restaurant-header .brand small::after, .restaurant-header .brand small::before { background: #ffe2d4; }

@@ -1,0 +1,7 @@
+.file-button { position: relative; cursor: pointer; flex-direction: row; }
+.file-button:focus-within { outline: 3px solid #b8562e; outline-offset: 3px; }
+.photo-input, .photo-actions { display: grid; gap: 9px; }
+.photo-actions { display: flex; flex-wrap: wrap; }
+.photo-preview { width: min(100%, 350px); height: 180px; padding: 5px; border: 1px solid var(--line); border-radius: 12px; }
+.photo-preview img { width: 100%; height: 100%; object-fit: contain; }
+.cutout-preview { background: repeating-conic-gradient(#fffaf2 0% 25%, #f2e8da 0% 50%) 0 0 / 22px 22px; }

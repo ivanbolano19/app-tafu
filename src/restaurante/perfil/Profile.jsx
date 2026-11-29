@@ -1,3 +1,4 @@
+import './perfil.css';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Download, ExternalLink, Link2, MessageCircle, QrCode } from 'lucide-react';
 import QRCode from 'qrcode';

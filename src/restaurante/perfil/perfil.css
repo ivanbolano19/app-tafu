@@ -1,0 +1,7 @@
+.share-card, .share-entry { display: grid; gap: 9px; }
+.checks.vertical { flex-direction: column; }
+.share-card { gap: 15px; }
+.share-card .secondary, .share-entry button { justify-self: start; }
+.share-entry { border-top: 1px solid var(--line); padding-top: 12px; }
+.share-qr { display: grid; justify-items: start; gap: 9px; }
+.share-qr img { width: min(100%, 210px); aspect-ratio: 1; border: 1px solid var(--line); border-radius: 10px; }

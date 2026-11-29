@@ -1,6 +1,6 @@
 import { randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
 import { promisify } from 'node:util';
-import { field, fail, slug } from '../compartido/http.mjs';
+import { field, fail, slug } from '../../compartido/http.mjs';
 
 const derive = promisify(scrypt);
 const dummySalt = randomBytes(16).toString('hex');

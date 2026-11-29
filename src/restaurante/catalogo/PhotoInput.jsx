@@ -1,3 +1,4 @@
+import './fotos.css';
 import React, { useState } from 'react';
 import { ImagePlus, X } from 'lucide-react';
 import { api } from '../../compartido/api.js';

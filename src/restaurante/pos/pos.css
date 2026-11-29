@@ -19,13 +19,8 @@
 .pos-receipt li span:last-child { white-space: nowrap; }
 .pos-receipt .muted { font: inherit; }
 .ticket-meta { border-top: 1px dashed #888; padding: 6px 0; }
-.sku-line { display: block; color: var(--muted); font-size: .83em; }
 .fiscal-code { overflow-wrap: anywhere; }
-.variant-editor, .product-variants { border: 1px solid var(--line); border-radius: 10px; min-inline-size: 0; padding: 10px; }
-.product-variants { margin: 12px 0; }
-.product-variants .filters { margin: 0; }
-.variant-row { display: grid; grid-template-columns: 1.3fr 1fr 1fr auto; gap: 7px; align-items: end; margin-bottom: 8px; }
-@media (max-width: 550px) { .variant-row { grid-template-columns: 1fr 1fr; } .pos-form-grid { grid-template-columns: 1fr; } }
+@media (max-width: 550px) { .pos-form-grid { grid-template-columns: 1fr; } }
 @media print {
   @page { margin: 0; }
   #root:has(.printable-ticket) :not(.printable-ticket):not(.printable-ticket *):not(:has(.printable-ticket)) { display: none !important; }

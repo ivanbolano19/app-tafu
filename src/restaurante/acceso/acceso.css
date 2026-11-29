@@ -1,0 +1,2 @@
+.login { max-width: 425px; margin: 32px auto; display: grid; gap: 16px; }
+.login h1 { font-size: clamp(2rem, 7vw, 2.95rem); }

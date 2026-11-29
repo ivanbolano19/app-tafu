@@ -1,3 +1,4 @@
+import './acceso.css';
 import React, { useState } from 'react';
 import { LockKeyhole, Store } from 'lucide-react';
 import { slug } from '../../compartido/api.js';

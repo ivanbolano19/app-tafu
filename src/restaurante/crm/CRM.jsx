@@ -1,3 +1,4 @@
+import './crm.css';
 import React, { useState } from 'react';
 import { ClipboardList, MessageCircle, Users } from 'lucide-react';
 import { clean, money } from '../../compartido/api.js';

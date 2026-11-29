@@ -1,3 +1,4 @@
+import './pedido.css';
 import React, { useRef, useState } from 'react';
 import { CircleCheck, MessageCircle, ShoppingBag, Table2 } from 'lucide-react';
 import { api, money, requestId } from '../../compartido/api.js';

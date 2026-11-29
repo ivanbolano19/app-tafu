@@ -1,6 +1,8 @@
 import { randomBytes } from 'node:crypto';
 import { fail, field, slug } from '../../compartido/http.mjs';
 
+import { photo } from '../fotos/archivos.mjs';
+
 const taxTypes = ['ninguno', 'IVA', 'INC'];
 const priceOk = value => Number.isInteger(value) && value > 0 && value <= 10000000;
 const fallbackSku = id => id.toUpperCase();
@@ -11,7 +13,7 @@ function sku(value, fallback) {
   return code;
 }
 
-export function productOptions(restaurant, productId, input, previous) {
+function productOptions(restaurant, productId, input, previous) {
   const code = sku(input.sku ?? previous?.sku, fallbackSku(productId));
   const raw = input.variantes ?? previous?.variantes ?? [];
   if (!Array.isArray(raw) || raw.length > 16) fail(400, 'Agrega hasta 16 variantes por producto.');
@@ -38,4 +40,21 @@ export function productOptions(restaurant, productId, input, previous) {
   const price = variants.length ? Math.min(...variants.map(variant => variant.precio)) : input.price;
   if (!priceOk(price)) fail(400, 'Ingresa un precio válido en pesos.');
   return { sku: code, variantes: variants, taxType, taxRate, price };
+}
+
+export function editDish(restaurant, id, input) {
+  const previous = restaurant.dishes.find(item => item.id === id);
+  if (id && !previous) fail(404, 'Plato no encontrado.');
+  if (!id && restaurant.dishes.length >= 300) fail(409, 'Ya agregaste el máximo de platos.');
+  const productId = id || randomBytes(8).toString('hex');
+  const dish = {
+    id: productId, name: field(input.name, 75), description: field(input.description, 350),
+    category: input.category, ...productOptions(restaurant, productId, input, previous), image: photo(input.image, restaurant),
+    available: input.available === true
+  };
+  if (!dish.name || !restaurant.categories.some(c => c.id === dish.category)) {
+    fail(400, 'Completa el nombre, la categoría y un precio en pesos.');
+  }
+  const dishes = id ? restaurant.dishes.map(item => item.id === id ? dish : item) : [...restaurant.dishes, dish];
+  return { ...restaurant, dishes };
 }

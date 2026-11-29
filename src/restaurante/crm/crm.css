@@ -1,0 +1,20 @@
+.orders-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 295px), 1fr)); gap: 16px; }
+.admin-order { display: grid; gap: 10px; align-content: start; }
+.admin-order ul { padding: 0; margin: 2px 0; list-style: none; }
+.admin-order li { display: flex; justify-content: space-between; gap: 12px; padding: 5px 0; }
+.admin-order .order-total { padding-bottom: 8px; }
+.admin-order .order-total span { font-size: .8rem; }
+.order-note { border-radius: 8px; padding: 6px 9px; background: #e6ebdf; font-size: .8rem; }
+.status.preparando { background: #f1dbb8; }
+.status.entregado { background: #e5e3dd; }
+.crm-filters { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 12px; margin: 18px 0; }
+.customer-address, .contact-card { display: grid; gap: 7px; }
+.contact-card a { justify-self: start; }
+.status.pendiente { background: #f5dfb4; }
+.status.cancelado { background: #f0d9d1; }
+.admin-order .status { text-align: center; }
+
+@media (max-width: 600px) {
+  .crm-filters { grid-template-columns: 1fr 1fr; }
+  .crm-filters label:first-child { grid-column: 1 / -1; }
+}

@@ -2,8 +2,8 @@ import { createHash, randomBytes } from 'node:crypto';
 import { mkdir, readFile, writeFile, rename } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import sharp from 'sharp';
-import { dataDirectory, uploads } from '../compartido/storage.mjs';
-import { fail } from '../compartido/http.mjs';
+import { dataDirectory, uploads } from '../../compartido/storage.mjs';
+import { fail } from '../../compartido/http.mjs';
 
 const side = 320;
 const modelHash = '309c8469258dda742793dce0ebea8e6dd393174f89934733ecc8b14c76f4ddd8';

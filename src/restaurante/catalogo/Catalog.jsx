@@ -1,3 +1,4 @@
+import './catalogo.css';
 import React, { useState } from 'react';
 import { ArrowDown, ArrowUp, Plus } from 'lucide-react';
 import { money } from '../../compartido/api.js';
