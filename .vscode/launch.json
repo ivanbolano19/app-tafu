@@ -1,0 +1,19 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Abrir Tafu",
+      "type": "node",
+      "request": "launch",
+      "program": "${workspaceFolder}/scripts/launcher.mjs",
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal",
+      "env": {
+        "HOST": "0.0.0.0",
+        "PORT": "4180",
+        "TAFU_LAN": "1",
+        "ONNXRUNTIME_NODE_INSTALL_CUDA": "skip"
+      }
+    }
+  ]
+}
