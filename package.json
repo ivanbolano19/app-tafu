@@ -8,8 +8,10 @@
   },
   "scripts": {
     "dev": "vite --host 127.0.0.1",
+    "dev:open": "vite --host 0.0.0.0 --open",
     "build": "vite build",
-    "start": "node server.mjs"
+    "start": "node server.mjs",
+    "launcher": "node scripts/launcher.mjs"
   },
   "dependencies": {
     "firebase-admin": "^14.5.1",

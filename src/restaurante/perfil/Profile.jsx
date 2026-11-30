@@ -1,11 +1,13 @@
 import './perfil.css';
 import React, { useEffect, useMemo, useState } from 'react';
-import { Download, ExternalLink, Link2, MessageCircle, QrCode } from 'lucide-react';
+import { Clock3, Download, ExternalLink, Link2, MapPin, MessageCircle, QrCode, ReceiptText, Save, Store } from 'lucide-react';
 import QRCode from 'qrcode';
 import PhotoInput from '../catalogo/PhotoInput.jsx';
+import Billing from '../pos/Billing.jsx';
 
 function ShareLinks({ restaurant, links }) {
-  const [base, setBase] = useState(links[0] || '');
+  const [selectedBase, setBase] = useState('');
+  const base = links.includes(selectedBase) ? selectedBase : links[0];
   const [table, setTable] = useState('');
   const [image, setImage] = useState('');
   const [copied, setCopied] = useState('');
@@ -36,7 +38,6 @@ function ShareLinks({ restaurant, links }) {
     const input = event.currentTarget.closest('.share-entry').querySelector('input[readonly]');
     try { await navigator.clipboard.writeText(text); }
     catch {
-      const input = event.currentTarget.closest('.share-entry').querySelector('input[readonly]');
       input.focus();
       input.select();
       if (!document.execCommand('copy')) { setCopied('Selecciona y copia el enlace.'); return; }
@@ -78,29 +79,60 @@ function ShareLinks({ restaurant, links }) {
 export default function Profile({ restaurant, links, busy, mutate }) {
   const [form, setForm] = useState(restaurant);
   const [uploading, setUploading] = useState(false);
-  const bind = key => ({ value: form[key], onChange: event => setForm(old => ({ ...old, [key]: event.target.value })) });
+  const [tab, setTab] = useState('local');
+  const bind = key => ({ value: form[key] ?? '', onChange: event => setForm(old => ({ ...old, [key]: event.target.value })) });
+  const toggle = key => ({ checked: form[key], onChange: event => setForm(old => ({ ...old, [key]: event.target.checked })) });
+  const canPublish = restaurant.dishes.some(dish => dish.available);
+  const address = [form.location, form.city].filter(Boolean).join(' · ');
 
-  return <div className="editor-layout">
-    <section className="admin-card settings">
-      <form onSubmit={async event => {
-        event.preventDefault();
-        if (busy || uploading) return;
-        const updated = await mutate('/perfil', 'PUT', form);
-        if (updated) setForm(updated);
-      }}>
-        <h2>Perfil del restaurante</h2>
-        <label>Nombre del local<input required maxLength="80" {...bind('name')}/></label>
-        <label>Ubicación<input maxLength="100" {...bind('location')}/></label>
-        <label>Descripción del local<textarea rows="3" maxLength="220" {...bind('description')}/></label>
-        <PhotoInput type="perfil" image={form.image} busy={uploading} onBusy={setUploading} onChange={image => setForm(old => ({ ...old, image }))}/>
-        <label>WhatsApp con indicativo<input type="tel" placeholder="+57 3XX XXX XXXX" maxLength="27" {...bind('whatsapp')}/></label>
-        <div className="checks vertical">
-          <label><input type="checkbox" checked={form.delivery} onChange={event => setForm(old => ({ ...old, delivery: event.target.checked }))}/>Habilitar pedidos a domicilio</label>
-          <label><input type="checkbox" checked={form.published} onChange={event => setForm(old => ({ ...old, published: event.target.checked }))}/>Publicar la carta</label>
-        </div>
-        <button className="primary" disabled={busy || uploading}>Guardar perfil</button>
-      </form>
-    </section>
-    <ShareLinks restaurant={restaurant} links={links}/>
-  </div>;
+  return <>
+    <div className="filters pos-nav" aria-label="Configuración del restaurante">
+      <button className={tab === 'local' ? 'selected' : ''} aria-pressed={tab === 'local'} onClick={() => setTab('local')}><Store size={17}/> Datos y carta</button>
+      <button className={tab === 'facturacion' ? 'selected' : ''} aria-pressed={tab === 'facturacion'} onClick={() => setTab('facturacion')}><ReceiptText size={17}/> Facturación y caja</button>
+      <button className={tab === 'enlaces' ? 'selected' : ''} aria-pressed={tab === 'enlaces'} onClick={() => setTab('enlaces')}><QrCode size={17}/> QR y enlaces</button>
+    </div>
+    {tab === 'facturacion' && <Billing restaurant={restaurant} busy={busy} mutate={mutate}/>}
+    {tab === 'enlaces' && <div className="profile-sharing panel-enter"><ShareLinks restaurant={restaurant} links={links}/></div>}
+    {tab === 'local' && <div className="editor-layout panel-enter">
+      <section className="admin-card settings">
+        <form onSubmit={async event => {
+          event.preventDefault();
+          if (busy || uploading) return;
+          const { name, location, city, hours, description, image, whatsapp, delivery, published } = form;
+          const updated = await mutate('/perfil', 'PUT', { name, location, city, hours, description, image, whatsapp, delivery, published });
+          if (updated) setForm(updated);
+        }}>
+          <h2>Perfil del restaurante</h2>
+          <fieldset className="settings-group">
+            <legend>Información pública</legend>
+            <label>Nombre del local<input required maxLength="80" {...bind('name')}/></label>
+            <div className="pos-form-grid">
+              <label>Dirección o ubicación<input maxLength="100" {...bind('location')}/></label>
+              <label>Ciudad o municipio<input maxLength="90" {...bind('city')}/></label>
+            </div>
+            <label>Horarios de atención<textarea rows="2" maxLength="220" placeholder="Lun a sáb, 12:00 m. a 9:00 p. m." {...bind('hours')}/></label>
+            <label>Descripción del local<textarea rows="3" maxLength="220" {...bind('description')}/></label>
+            <PhotoInput type="perfil" image={form.image} busy={uploading} onBusy={setUploading} onChange={image => setForm(old => ({ ...old, image }))}/>
+          </fieldset>
+          <fieldset className="settings-group">
+            <legend>Pedidos y publicación</legend>
+            <label>WhatsApp con indicativo<input type="tel" placeholder="+57 3XX XXX XXXX" maxLength="27" required={form.delivery} {...bind('whatsapp')}/></label>
+            <label className="pos-check"><input type="checkbox" {...toggle('delivery')}/>Habilitar pedidos a domicilio por WhatsApp</label>
+            <label className="pos-check"><input type="checkbox" disabled={!canPublish && !form.published} {...toggle('published')}/>Publicar la carta</label>
+            {!canPublish && !form.published && <p className="muted">Agrega al menos un producto visible en Catálogo para publicar.</p>}
+          </fieldset>
+          <button className="primary" disabled={busy || uploading || (form.published && !canPublish)}><Save size={17}/> Guardar perfil</button>
+        </form>
+      </section>
+      <section className="admin-card profile-preview">
+        <h2>Vista previa de la carta</h2>
+        {form.image && <img className="profile-preview-image" src={form.image} alt="Imagen del restaurante en la carta"/>}
+        <h3>{form.name || 'Nombre del restaurante'}</h3>
+        {address && <p><MapPin size={17}/><span>{address}</span></p>}
+        {form.description && <p>{form.description}</p>}
+        {form.hours && <p><Clock3 size={17}/><span>{form.hours}</span></p>}
+        <span className={'status' + (restaurant.published ? ' listo' : '')}>{restaurant.published ? 'Carta publicada' : 'Carta sin publicar'}</span>
+      </section>
+    </div>}
+  </>;
 }

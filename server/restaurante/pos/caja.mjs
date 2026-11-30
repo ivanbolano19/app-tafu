@@ -1,14 +1,22 @@
 import { randomBytes } from 'node:crypto';
 import { fail, field } from '../../compartido/http.mjs';
+import { paymentLabels } from '../../../dominio/pos.mjs';
 
 export function cajas(store, restaurant) {
   return (store.read().shifts ?? []).filter(shift => shift.restaurantId === restaurant.id);
 }
 
 function balance(shift, receipts) {
-  const payments = { efectivo: 0, tarjeta: 0, transferencia: 0 };
-  for (const receipt of receipts) if (receipt.shiftId === shift.id) payments[receipt.payment] += receipt.total;
-  return { payments, expected: shift.opening + payments.efectivo };
+  const payments = Object.fromEntries(Object.keys(paymentLabels).map(key => [key, 0]));
+  let sales = 0;
+  let gross = 0;
+  for (const receipt of receipts) {
+    if (receipt.shiftId !== shift.id) continue;
+    if (Object.hasOwn(payments, receipt.payment)) payments[receipt.payment] += receipt.total;
+    sales++;
+    gross += receipt.total;
+  }
+  return { payments, sales, gross, expected: shift.opening + payments.efectivo };
 }
 
 export function panelPos(store, restaurant) {
@@ -18,7 +26,7 @@ export function panelPos(store, restaurant) {
 }
 
 function cash(value) {
-  if (!Number.isSafeInteger(value) || value < 0 || value > 1000000000) fail(400, 'Ingresa un valor de caja válido en pesos.');
+  if (!Number.isSafeInteger(value) || value < 0) fail(400, 'Ingresa un valor de caja válido en pesos enteros.');
   return value;
 }
 

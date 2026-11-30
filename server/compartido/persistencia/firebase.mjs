@@ -85,7 +85,7 @@ export function firebaseStorage() {
     scope,
     async health() { await restaurants.limit(1).get(); },
     async directory() {
-      const result = await restaurants.where('published', '==', true).select('slug', 'name', 'location', 'description', 'image').get();
+      const result = await restaurants.where('published', '==', true).select('slug', 'name', 'location', 'city', 'description', 'image').get();
       return result.docs.map(doc => doc.data());
     },
     async resolveSlug(slug) { return valueOf(await slugs.doc(slug).get())?.id; },

@@ -1,0 +1,18 @@
+{
+  "name": "Tafu · Carta digital",
+  "short_name": "Tafu",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f8f4ed",
+  "theme_color": "#16462e",
+  "description": "Carta móvil y gestión de pedidos para restaurantes.",
+  "orientation": "portrait-primary",
+  "prefer_related_applications": false,
+  "icons": [
+    {
+      "src": "favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}

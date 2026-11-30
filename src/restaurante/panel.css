@@ -32,3 +32,10 @@
   .admin-tabs .filters { flex-wrap: wrap; }
   .admin-card { padding: 14px; }
 }
+
+.settings-group { display: grid; gap: 12px; min-width: 0; margin: 0; padding: 11px 13px 14px; border: 1px solid var(--line); border-radius: 11px; }
+.settings-group legend { padding-inline: 5px; font-weight: 700; }
+.settings-group > button { justify-self: start; }
+.settings-group .pos-check { grid-template-columns: auto 1fr; }
+.admin .filters button:active { transform: scale(.98); }
+.admin .filters button { transition: color .18s, background .18s, border-color .18s, transform .18s; }

@@ -1,0 +1,14 @@
+{
+  "remote.portsAttributes": {
+    "3000": {
+      "label": "Tafu · Portada",
+      "onAutoForward": "openBrowser",
+      "protocol": "http"
+    },
+    "4173": {
+      "label": "Tafu · App completa",
+      "onAutoForward": "notify",
+      "protocol": "http"
+    }
+  }
+}

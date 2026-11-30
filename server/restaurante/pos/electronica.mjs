@@ -1,6 +1,7 @@
 import { production } from '../../compartido/security.mjs';
 import { fail, field } from '../../compartido/http.mjs';
 import { receiptFor, setFiscal } from './comprobantes.mjs';
+import { requiredIssuerFields } from '../../../dominio/pos.mjs';
 
 const types = ['factura_electronica', 'pos_electronico'];
 const endpoint = process.env.TAFU_DIAN_BRIDGE_URL;
@@ -28,6 +29,14 @@ function distinct(store, restaurant, receipt, document) {
   }
 }
 
+function documentUrl(value) {
+  if (typeof value !== 'string' || value.length > 3000) return;
+  try {
+    const url = new URL(value);
+    if (url.protocol === 'https:' && !url.username && !url.password) return url.href;
+  } catch { /* A malformed provider link is ignored. */ }
+}
+
 export async function fiscalDocument(store, restaurant, id, input) {
   const receipt = receiptFor(store, restaurant, id);
   const type = input.type;
@@ -36,13 +45,14 @@ export async function fiscalDocument(store, restaurant, id, input) {
   if (inFlight.has(id)) fail(409, 'Hay una solicitud en curso para esta venta.');
   if (receipt.fiscal?.status === 'pendiente' && receipt.fiscal.type !== type) fail(409, 'Consulta primero la solicitud electrónica pendiente.');
   if (input.action === 'registrar') {
+    if (receipt.fiscal?.status === 'pendiente') fail(409, 'Consulta la solicitud al proveedor antes de vincular otro documento.');
     const result = { type, status: 'registrado', ...fiscalData(input), updatedAt: new Date().toISOString() };
     distinct(store, restaurant, receipt, result);
     return await setFiscal(store, restaurant, id, result);
   }
   if (input.action !== 'enviar') fail(400, 'Selecciona cómo registrar el documento.');
   if (!isBridgeReady(restaurant) || (production && issuers.get(restaurant.id) !== receipt.issuer.taxId)) fail(409, 'El emisor de esta venta necesita autorización del proveedor.');
-  if (!receipt.issuer.legalName || !receipt.issuer.taxId || !receipt.issuer.address || !receipt.issuer.city) fail(400, 'El comprobante necesita los datos completos del emisor.');
+  if (requiredIssuerFields.some(field => !receipt.issuer[field])) fail(400, 'Esta venta necesita razón social, NIT, dirección y ciudad del emisor.');
   const reference = 'tafu-' + receipt.id + '-' + type;
   inFlight.add(id);
   try {
@@ -62,7 +72,9 @@ export async function fiscalDocument(store, restaurant, id, input) {
       return await setFiscal(store, restaurant, id, { type, status: 'rechazado', reference, message: field(result.message, 300), updatedAt: new Date().toISOString() });
     }
     if (result.status !== 'validado') fail(502, 'El proveedor devolvió un estado desconocido.');
-    const approved = { type, status: 'validado', reference, ...fiscalData(result), updatedAt: new Date().toISOString() };
+    const representationUrl = documentUrl(result.representationUrl);
+    const approved = { type, status: 'validado', reference, ...fiscalData(result), updatedAt: new Date().toISOString(),
+      ...(representationUrl && { representationUrl }) };
     distinct(store, restaurant, receipt, approved);
     return await setFiscal(store, restaurant, id, approved);
   } catch (error) {

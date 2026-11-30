@@ -2,23 +2,28 @@ import { randomBytes } from 'node:crypto';
 import { fail, field } from '../../compartido/http.mjs';
 import { lineas, total } from '../../cliente/lineas.mjs';
 import { cajas } from './caja.mjs';
+import { billingDefaults, buyerIdLabels, paymentLabels } from '../../../dominio/pos.mjs';
 
-const paymentTypes = ['efectivo', 'tarjeta', 'transferencia'];
-export const billingDefaults = {
-  legalName: '', taxId: '', address: '', city: '', phone: '', prefix: 'POS', start: 1,
-  footer: '', paper: '80', showSku: true
-};
+const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export function billingProfile(restaurant, input) {
   const prefix = field(input.prefix, 10).toUpperCase();
   if (!/^[A-Z0-9]{1,10}$/.test(prefix) || !Number.isSafeInteger(input.start) || input.start < 1 || input.start > 999999999) {
     fail(400, 'El prefijo POS admite letras y números. Escribe un inicio de 1 a 999999999.');
   }
+  const previous = { ...billingDefaults, ...restaurant.billing };
+  const taxId = field(input.taxId, 24).replace(/\s+/g, '');
+  const email = field(input.email ?? previous.email, 160);
+  if (taxId && !/^[0-9]{4,22}(?:-[0-9])?$/.test(taxId)) fail(400, 'Escribe el NIT en dígitos y separa el dígito de verificación con un guion si lo tienes.');
+  if (email && !emailPattern.test(email)) fail(400, 'Escribe un correo de facturación válido.');
   return {
     ...restaurant, billing: {
-      legalName: field(input.legalName, 100), taxId: field(input.taxId, 24), address: field(input.address, 120),
+      legalName: field(input.legalName, 100), taxId, address: field(input.address, 120),
       city: field(input.city, 90), phone: field(input.phone, 24), prefix, start: input.start, footer: field(input.footer, 140),
-      paper: input.paper === '58' ? '58' : '80', showSku: input.showSku === true
+      email, branch: field(input.branch ?? previous.branch, 80), responsibilities: field(input.responsibilities ?? previous.responsibilities, 160),
+      cashier: field(input.cashier ?? previous.cashier, 60),
+      paper: input.paper === '58' ? '58' : '80', showSku: input.showSku === true,
+      showLogo: (input.showLogo ?? previous.showLogo) === true
     }
   };
 }
@@ -31,7 +36,7 @@ export function resumen(items) {
     const rate = item.taxRate || 0;
     const tax = Math.round(gross * rate / (10000 + rate));
     base += gross - tax;
-    if (!rate || !item.taxType || item.taxType === 'ninguno') continue;
+    if (!item.taxType || item.taxType === 'ninguno') continue;
     const key = item.taxType + ':' + rate;
     const group = taxes.get(key) || { type: item.taxType, rate, base: 0, value: 0 };
     group.base += gross - tax;
@@ -39,6 +44,18 @@ export function resumen(items) {
     taxes.set(key, group);
   }
   return { base, taxes: [...taxes.values()], total: total(items) };
+}
+
+function saleBuyer(input, order) {
+  const name = field(input.buyerName, 100) || order.name || 'Consumidor final';
+  const id = field(input.buyerId, 24);
+  const idType = field(input.buyerIdType, 8);
+  const email = field(input.buyerEmail, 160);
+  if (idType && (!id || name === 'Consumidor final' || !Object.hasOwn(buyerIdLabels, idType))) {
+    fail(400, 'Completa el nombre, tipo y número de documento del comprador.');
+  }
+  if (email && !emailPattern.test(email)) fail(400, 'Escribe un correo válido para el comprador.');
+  return { name, id, email, ...(idType && { idType }) };
 }
 
 export function receiptFor(store, restaurant, id) {
@@ -55,7 +72,7 @@ export async function recordSale(store, restaurant, input) {
   if (previous) return previous;
   const shift = cajas(store, restaurant).find(item => item.id === input.shiftId && !item.closedAt);
   if (!shift) fail(409, 'Abre la caja para registrar el cobro.');
-  if (!paymentTypes.includes(input.payment)) fail(400, 'Selecciona el medio de pago.');
+  if (!Object.hasOwn(paymentLabels, input.payment)) fail(400, 'Selecciona el medio de pago.');
 
   let order;
   let items;
@@ -74,17 +91,24 @@ export async function recordSale(store, restaurant, input) {
       phone: '', table: '', items, total: total(items), createdAt: new Date().toISOString()
     };
   }
-  const issuer = { ...billingDefaults, ...restaurant.billing, tradeName: restaurant.name };
+  const { cashier: defaultCashier, showLogo, ...issuer } = { ...billingDefaults, ...restaurant.billing, tradeName: restaurant.name };
   const max = receipts.filter(item => item.restaurantId === restaurant.id && item.issuer.prefix === issuer.prefix)
     .reduce((value, item) => Math.max(value, item.sequence), 0);
   const sequence = Math.max(max + 1, issuer.start);
   if (sequence > 999999999) fail(409, 'La numeración de uso interno alcanzó el límite.');
   const number = issuer.prefix + '-' + String(sequence).padStart(6, '0');
-  const buyer = { name: field(input.buyerName, 100) || order.name || 'Consumidor final', id: field(input.buyerId, 24), email: field(input.buyerEmail, 160) };
+  const amounts = resumen(items);
+  const received = input.cashReceived ?? amounts.total;
+  if (input.payment === 'efectivo' && (!Number.isSafeInteger(received) || received < amounts.total)) {
+    fail(400, 'El efectivo recibido debe cubrir el total de la venta.');
+  }
   const captured = {
     id: randomBytes(10).toString('hex'), restaurantId: restaurant.id, requestId: input.requestId,
     shiftId: shift.id, orderId: order.id, number, sequence, payment: input.payment, cashier: shift.cashier,
-    issuedAt: new Date().toISOString(), issuer, buyer, items, ...resumen(items)
+    issuedAt: new Date().toISOString(), issuer, buyer: saleBuyer(input, order), items, ...amounts,
+    channel: order.mode, table: order.table || '',
+    ...(showLogo && restaurant.image && { logo: restaurant.image }),
+    ...(input.payment === 'efectivo' && { cashReceived: received, change: received - amounts.total })
   };
   const chargedOrder = { ...order, receiptId: captured.id, receiptNumber: number };
   await store.save({

@@ -1,14 +1,22 @@
 {
-  "name": "Tafu",
+  "name": "Tafu · Flutter",
   "image": "mcr.microsoft.com/devcontainers/javascript-node:1-22-bookworm",
   "postCreateCommand": "ONNXRUNTIME_NODE_INSTALL_CUDA=skip npm ci",
-  "forwardPorts": [5173],
+  "forwardPorts": [3000, 4173],
   "portsAttributes": {
-    "5173": { "label": "Tafu · desarrollo", "onAutoForward": "notify", "protocol": "http" }
+    "3000": { "label": "Tafu · Portada", "onAutoForward": "openBrowser", "protocol": "http" },
+    "4173": { "label": "Tafu · App completa", "onAutoForward": "notify", "protocol": "http" }
   },
   "customizations": {
     "vscode": {
-      "settings": { "git.autofetch": true }
+      "extensions": [
+        "dart-code.flutter",
+        "dart-code.dart-code"
+      ],
+      "settings": {
+        "git.autofetch": true,
+        "dart.flutterSdkPath": "/home/node/sdk/flutter"
+      }
     }
   }
 }

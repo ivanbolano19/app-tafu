@@ -5,8 +5,9 @@ import { createApi } from './server/api.mjs';
 import { responseHeaders } from './server/compartido/security.mjs';
 import { openStorage, project } from './server/compartido/storage.mjs';
 
-const mime = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' };
-const dist = resolve(project, 'dist');
+const mime = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.json': 'application/json; charset=utf-8', '.wasm': 'application/wasm', '.woff2': 'font/woff2', '.ttf': 'font/ttf', '.otf': 'font/otf' };
+const flutterWeb = resolve(project, 'build', 'web');
+const dist = existsSync(resolve(flutterWeb, 'index.html')) ? flutterWeb : resolve(project, 'dist');
 const ready = openStorage();
 const storage = await ready;
 await storage.health();

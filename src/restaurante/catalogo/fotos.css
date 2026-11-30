@@ -5,3 +5,4 @@
 .photo-preview { width: min(100%, 350px); height: 180px; padding: 5px; border: 1px solid var(--line); border-radius: 12px; }
 .photo-preview img { width: 100%; height: 100%; object-fit: contain; }
 .cutout-preview { background: repeating-conic-gradient(#fffaf2 0% 25%, #f2e8da 0% 50%) 0 0 / 22px 22px; }
+.cutout-preview img { filter: drop-shadow(0 7px 6px #39241d27); }

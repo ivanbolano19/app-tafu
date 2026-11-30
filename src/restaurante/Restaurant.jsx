@@ -101,7 +101,7 @@ export default function Restaurant() {
         {tab === 'pedidos' && <Orders orders={data.orders} mutate={mutate} busy={busy}/>}
         {tab === 'clientes' && <Contacts contacts={data.contacts}/>}
         {tab === 'catalogo' && <Catalog restaurant={restaurant} busy={busy} mutate={mutate}/>}
-        {tab === 'pos' && <Pos restaurant={restaurant} orders={data.orders} busy={busy} mutate={mutate}/>}
+        {tab === 'pos' && <Pos restaurant={restaurant} orders={data.orders} busy={busy} mutationError={error} mutate={mutate}/>}
         {tab === 'perfil' && <Profile restaurant={restaurant} links={data.links} busy={busy} mutate={mutate}/>}
       </>}
     </main>

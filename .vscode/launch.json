@@ -2,14 +2,49 @@
   "version": "0.2.0",
   "configurations": [
     {
-      "name": "Tafu · Desarrollo",
+      "name": "Tafu · Portada (vista previa)",
+      "type": "dart",
+      "request": "launch",
+      "program": "lib/preview.dart",
+      "deviceId": "web-server",
+      "flutterMode": "debug",
+      "suppressWebServerDeviceBrowserLaunch": true,
+      "toolArgs": [
+        "--web-port",
+        "3000",
+        "--web-hostname",
+        "0.0.0.0"
+      ],
+      "serverReadyAction": {
+        "pattern": "is being served at https?://[^:]+:([0-9]+)",
+        "uriFormat": "http://localhost:%s",
+        "action": "openExternally"
+      }
+    },
+    {
+      "name": "Tafu · App completa (Flutter + API)",
       "type": "node",
       "request": "launch",
-      "program": "${workspaceFolder}/node_modules/vite/bin/vite.js",
-      "args": ["--host", "0.0.0.0"],
+      "program": "${workspaceFolder}/server.mjs",
       "cwd": "${workspaceFolder}",
       "console": "integratedTerminal",
-      "env": { "TAFU_LAN": "1" }
+      "preLaunchTask": "Flutter: Compilar app para Run",
+      "env": {
+        "HOST": "0.0.0.0",
+        "PORT": "4173"
+      },
+      "serverReadyAction": {
+        "pattern": "http://[^:]+:([0-9]+)",
+        "uriFormat": "http://localhost:%s",
+        "action": "openExternally"
+      }
+    },
+    {
+      "name": "Tafu · Flutter Web (Chrome local)",
+      "type": "dart",
+      "request": "launch",
+      "program": "lib/main.dart",
+      "deviceId": "chrome"
     }
   ]
 }

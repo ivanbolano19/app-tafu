@@ -17,7 +17,7 @@ export default function Catalog({ restaurant, busy, mutate }) {
 
   return <div className="editor-layout catalog-layout">
     <section className="admin-card">
-      <div className="section-bar"><h2>Productos</h2><button className="primary" disabled={disabled || !restaurant.categories.length} onClick={() => setEdited({ ...emptyDish, category: restaurant.categories[0].id })}><Plus size={18}/> Nuevo producto</button></div>
+      <div className="section-bar"><h2>Carta de la pizzería</h2><button className="primary" disabled={disabled || !restaurant.categories.length} onClick={() => setEdited({ ...emptyDish, category: restaurant.categories[0].id })}><Plus size={18}/> Agregar a la carta</button></div>
       {!restaurant.categories.length && <p className="muted section-note">Crea una categoría para añadir tu primer producto.</p>}
       <ul className="admin-dishes">{restaurant.dishes.map(dish => <li key={dish.id}>
         {dish.image && <img src={dish.image} alt=""/>}
@@ -30,9 +30,9 @@ export default function Catalog({ restaurant, busy, mutate }) {
         const saved = await mutate('/productos' + (edited.id ? '/' + edited.id : ''), edited.id ? 'PUT' : 'POST', { ...edited, price: Number(edited.price), taxRate: edited.taxType === 'ninguno' ? 0 : Math.round(Number(edited.taxPercent) * 100), variantes: edited.variantes.map(({ localId, ...row }) => ({ ...row, precio: Number(row.precio) })) });
         if (saved) setEdited(null);
       }}>
-        <h3>{edited.id ? 'Editar producto' : 'Nuevo producto'}</h3>
+        <h3>{edited.id ? 'Editar producto' : 'Agregar a la carta'}</h3>
         <PhotoInput key={edited.id || 'new'} type="producto" image={edited.image} busy={uploading} onBusy={setUploading} onChange={image => setEdited(old => ({ ...old, image }))}/>
-        <label>Nombre del producto<input {...bind('name')} maxLength="75" required/></label>
+        <label>Nombre del producto<input placeholder="Ej. Pizza margarita" {...bind('name')} maxLength="75" required/></label>
         <div className="form-columns">
           {!edited.variantes.length && <label>Precio en COP<input type="number" min="1" max="10000000" step="1" {...bind('price')} required/></label>}
           <label>Categoría<select {...bind('category')}>{restaurant.categories.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
@@ -63,7 +63,7 @@ export default function Catalog({ restaurant, busy, mutate }) {
         if (busy) return;
         if (await mutate('/categorias' + (category.id ? '/' + category.id : ''), category.id ? 'PUT' : 'POST', category)) setCategory({ name: '' });
       }}>
-        <label>{category.id ? 'Editar categoría' : 'Nueva categoría'}<input required maxLength="45" value={category.name} placeholder="Ej. Entradas" onChange={event => setCategory({ ...category, name: event.target.value })}/></label>
+        <label>{category.id ? 'Editar categoría' : 'Nueva categoría'}<input required maxLength="45" value={category.name} placeholder="Ej. Pizzas clásicas" onChange={event => setCategory({ ...category, name: event.target.value })}/></label>
         <div className="form-actions">
           <button className="primary" disabled={busy}>{category.id ? 'Guardar categoría' : 'Agregar categoría'}</button>
           {category.id && <button className="secondary" type="button" onClick={() => setCategory({ name: '' })}>Cancelar</button>}

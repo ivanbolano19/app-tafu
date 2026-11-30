@@ -55,6 +55,58 @@ function bounds(alpha, width, height) {
   return { left, top, width: Math.min(width - left, right - left + margin + 1), height: Math.min(height - top, bottom - top + margin + 1) };
 }
 
+// Pick the strongest connected subject, then keep its feathered edge.
+export function mainSubject(probability, width, height) {
+  const visited = new Uint8Array(probability.length);
+  const queue = new Int32Array(probability.length);
+  let best = [];
+  let bestScore = 0;
+
+  function fill(seed, threshold, length = 1) {
+    queue[0] = seed;
+    visited[seed] = 1;
+    for (let head = 0; head < length; head++) {
+      const current = queue[head];
+      const x = current % width;
+      const neighbors = [x > 0 ? current - 1 : -1, x + 1 < width ? current + 1 : -1, current - width, current + width];
+      for (const next of neighbors) {
+        if (next < 0 || next >= probability.length || visited[next] || probability[next] < threshold) continue;
+        visited[next] = 1;
+        queue[length++] = next;
+      }
+    }
+    return length;
+  }
+
+  for (let seed = 0; seed < probability.length; seed++) {
+    if (visited[seed] || probability[seed] < .38) continue;
+    const size = fill(seed, .38);
+    let score = 0;
+    for (let i = 0; i < size; i++) {
+      const index = queue[i];
+      const dx = (index % width + .5) / width - .5;
+      const dy = (Math.floor(index / width) + .5) / height - .5;
+      score += probability[index] * (1 - .5 * (dx * dx + dy * dy));
+    }
+    if (score > bestScore) {
+      bestScore = score;
+      best = queue.slice(0, size);
+    }
+  }
+  if (best.length < probability.length * .008) fail(422, 'No se encontró una pizza clara. Usa una foto bien iluminada con una sola pizza en el centro.');
+
+  visited.fill(0);
+  queue.set(best);
+  for (const pixel of best) visited[pixel] = 1;
+  const size = fill(best[0], .12, best.length);
+  const alpha = Buffer.alloc(probability.length);
+  for (let i = 0; i < size; i++) {
+    const index = queue[i];
+    alpha[index] = Math.round(255 * Math.min(1, (probability[index] - .12) / .8));
+  }
+  return alpha;
+}
+
 async function removeBackground(source) {
   const metadata = await sharp(source).metadata();
   const { width, height } = metadata;
@@ -67,7 +119,13 @@ async function removeBackground(source) {
     model ||= openModel().catch(error => { model = undefined; throw error; });
     const { ort, session } = await model;
     const pixelCount = side * side;
-    const rgb = await sharp(source).removeAlpha().resize(side, side, { fit: 'fill' }).raw().toBuffer();
+    const scaled = Math.min(side / width, side / height);
+    const modelWidth = Math.max(1, Math.round(width * scaled));
+    const modelHeight = Math.max(1, Math.round(height * scaled));
+    const left = Math.floor((side - modelWidth) / 2);
+    const top = Math.floor((side - modelHeight) / 2);
+    const rgb = await sharp(source).removeAlpha().resize(modelWidth, modelHeight, { fit: 'fill' })
+      .extend({ left, top, right: side - modelWidth - left, bottom: side - modelHeight - top, extendWith: 'mirror' }).raw().toBuffer();
     const tensor = new Float32Array(pixelCount * 3);
     const mean = [.485, .456, .406];
     const std = [.229, .224, .225];
@@ -79,12 +137,14 @@ async function removeBackground(source) {
     let min = Infinity, max = -Infinity;
     for (const value of mask) { min = Math.min(min, value); max = Math.max(max, value); }
     if (max - min < .04) fail(422, 'No se pudo distinguir el plato del fondo. Intenta con una foto más clara.');
-    const pixels = Buffer.alloc(pixelCount);
-    for (let i = 0; i < pixelCount; i++) {
-      const value = (mask[i] - min) / (max - min);
-      pixels[i] = value < .075 ? 0 : value > .975 ? 255 : Math.round(value * 255);
+    const subject = new Float32Array(modelWidth * modelHeight);
+    for (let y = 0; y < modelHeight; y++) {
+      for (let x = 0; x < modelWidth; x++) {
+        subject[y * modelWidth + x] = (mask[(y + top) * side + x + left] - min) / (max - min);
+      }
     }
-    alpha = await sharp(pixels, { raw: { width: side, height: side, channels: 1 } }).resize(width, height, { fit: 'fill' })
+    const pixels = mainSubject(subject, modelWidth, modelHeight);
+    alpha = await sharp(pixels, { raw: { width: modelWidth, height: modelHeight, channels: 1 } }).resize(width, height, { fit: 'fill' })
       .toColourspace('b-w').raw().toBuffer();
   }
   const crop = bounds(alpha, width, height);
@@ -96,7 +156,10 @@ async function removeBackground(source) {
     rgba[i * 4 + 2] = rgb[i * 3 + 2];
     rgba[i * 4 + 3] = alpha[i];
   }
-  return sharp(rgba, { raw: { width, height, channels: 4 } }).extract(crop).webp({ quality: 88 }).toBuffer();
+  const subject = await sharp(rgba, { raw: { width, height, channels: 4 } }).extract(crop).png().toBuffer();
+  const transparent = { r: 0, g: 0, b: 0, alpha: 0 };
+  return sharp(subject).resize(896, 896, { fit: 'contain', background: transparent })
+    .extend({ top: 32, right: 32, bottom: 32, left: 32, background: transparent }).webp({ quality: 92, alphaQuality: 100 }).toBuffer();
 }
 
 export async function savePhoto(media, owner, input, cutout) {

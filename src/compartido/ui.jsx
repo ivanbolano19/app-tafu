@@ -1,13 +1,13 @@
 import React, { useEffect, useRef } from 'react';
-import { Minus, Plus, Soup, X } from 'lucide-react';
+import { ArrowLeft, Minus, Plus, Soup, X } from 'lucide-react';
 
 export function Brand() {
   return <a className="brand" href="/" aria-label="Tafu, carta digital"><strong>Tafu</strong><small>Carta digital</small></a>;
 }
 
-export function Photo({ src, alt = '', className = '' }) {
+export function Photo({ src, alt = '', className = '', placeholder: Placeholder = Soup }) {
   return src ? <img className={className} src={src} alt={alt} decoding="async"/> :
-    <span className={`photo-placeholder ${className}`} aria-hidden="true"><Soup /></span>;
+    <span className={`photo-placeholder ${className}`} aria-hidden="true"><Placeholder /></span>;
 }
 
 export function Stepper({ value, min, max = 20, onChange, label, disabled }) {
@@ -18,7 +18,7 @@ export function Stepper({ value, min, max = 20, onChange, label, disabled }) {
   </div>;
 }
 
-export function Modal({ title, children, onClose, kind }) {
+export function Modal({ title, children, onClose, kind, toolbarTitle, onBack }) {
   const ref = useRef(null);
   useEffect(() => {
     const dialog = ref.current;
@@ -36,7 +36,11 @@ export function Modal({ title, children, onClose, kind }) {
       const box = event.currentTarget.getBoundingClientRect();
       if (event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom) onClose();
     }}>
-    <div className="modal-toolbar"><Brand/><button type="button" className="icon plain" aria-label="Cerrar" onClick={onClose} autoFocus><X size={23}/></button></div>
+    <div className="modal-toolbar">
+      {onBack && <button type="button" className="icon plain" aria-label="Volver" onClick={onBack}><ArrowLeft size={21}/></button>}
+      {toolbarTitle ? <strong className="modal-toolbar-title">{toolbarTitle}</strong> : <Brand/>}
+      <button type="button" className="icon plain" aria-label="Cerrar" onClick={onClose} autoFocus><X size={23}/></button>
+    </div>
     {children}
   </dialog>;
 }

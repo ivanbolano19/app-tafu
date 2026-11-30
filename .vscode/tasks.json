@@ -2,10 +2,36 @@
   "version": "2.0.0",
   "tasks": [
     {
-      "label": "Compilar Tafu",
-      "type": "npm",
-      "script": "build",
+      "label": "Flutter: Compilar app para Run",
+      "type": "shell",
+      "command": "flutter",
+      "args": ["build", "web", "--release", "--no-wasm-dry-run"],
+      "problemMatcher": []
+    },
+    {
+      "label": "Flutter: Obtener dependencias",
+      "type": "shell",
+      "command": "flutter pub get",
+      "problemMatcher": []
+    },
+    {
+      "label": "Flutter: Analizar código",
+      "type": "shell",
+      "command": "flutter analyze",
+      "problemMatcher": []
+    },
+    {
+      "label": "Flutter: Build Web (Netlify)",
+      "type": "shell",
+      "command": "flutter build web --release",
       "group": { "kind": "build", "isDefault": true },
+      "problemMatcher": []
+    },
+    {
+      "label": "Flutter: Pruebas",
+      "type": "shell",
+      "command": "flutter test",
+      "group": { "kind": "test", "isDefault": true },
       "problemMatcher": []
     }
   ]

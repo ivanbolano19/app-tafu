@@ -13,6 +13,7 @@ export function updateProfile(restaurant, input) {
   if (published && !restaurant.dishes.some(d => d.available)) fail(400, 'Agrega al menos un plato visible para publicar la carta.');
   return {
     ...restaurant, name, whatsapp, delivery, published,
-    location: field(input.location, 100), description: field(input.description, 220), image: photo(input.image, restaurant)
+    location: field(input.location, 100), city: field(input.city ?? restaurant.city, 90),
+    hours: field(input.hours ?? restaurant.hours, 220), description: field(input.description, 220), image: photo(input.image, restaurant)
   };
 }

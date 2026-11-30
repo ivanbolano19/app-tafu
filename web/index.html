@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="es-CO">
+<head>
+  <base href="/">
+  <meta charset="UTF-8">
+  <meta content="IE=Edge" http-equiv="X-UA-Compatible">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#f8f4ed">
+  <meta name="description" content="Explora la carta de restaurantes locales y arma tu pedido con Tafu.">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black">
+  <meta name="apple-mobile-web-app-title" content="Tafu">
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <link rel="manifest" href="manifest.json">
+  <title>Tafu · Carta digital</title>
+  <style>
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      background-color: #f8f4ed;
+      color: #19251e;
+      font-family: Georgia, 'Times New Roman', serif;
+    }
+    #tafu-splash {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      background-color: #f8f4ed;
+      color: #12201a;
+      z-index: 9999;
+    }
+    #tafu-splash strong {
+      font-size: 3.2rem;
+      line-height: 0.9;
+      letter-spacing: -0.08em;
+    }
+    #tafu-splash span {
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      font-size: 0.9rem;
+      color: #545b52;
+    }
+  </style>
+</head>
+<body>
+  <div id="tafu-splash" role="status" aria-live="polite">
+    <strong>Tafu</strong>
+    <span>Cargando carta digital…</span>
+  </div>
+  <script src="flutter_bootstrap.js" async></script>
+</body>
+</html>
