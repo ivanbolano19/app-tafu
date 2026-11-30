@@ -6,6 +6,7 @@ import '../data/tafu_repository.dart';
 import '../models/tafu_models.dart';
 import '../theme/tafu_theme.dart';
 import '../widgets/tafu_widgets.dart';
+import '../widgets/restaurant_task_card.dart';
 import 'access_view.dart';
 import 'catalog_tab.dart';
 import 'crm_tabs.dart';
@@ -24,17 +25,19 @@ class RestaurantScreen extends StatefulWidget {
 class _RestaurantScreenState extends State<RestaurantScreen> {
   PanelData? _data;
   String _access = 'loading'; // loading, login, ready, retry
-  String _tab = 'pedidos';
+  String _tab = 'inicio';
   bool _busy = false;
   String _error = '';
   String _notice = '';
   Timer? _pollTimer;
+  final _scroll = ScrollController();
+  bool _openProfileDetails = false;
 
   static const _tabs = [
     ('pedidos', 'Pedidos', Icons.assignment_outlined),
-    ('clientes', 'Clientes', Icons.people_outline),
     ('catalogo', 'Catálogo', Icons.restaurant_menu),
     ('pos', 'Punto de venta', Icons.receipt_long_outlined),
+    ('clientes', 'Clientes', Icons.people_outline),
     ('perfil', 'Perfil y QR', Icons.storefront_outlined),
   ];
 
@@ -43,7 +46,9 @@ class _RestaurantScreenState extends State<RestaurantScreen> {
     super.initState();
     _refresh();
     _pollTimer = Timer.periodic(const Duration(seconds: 8), (_) {
-      if (!_busy && _access == 'ready' && ['pedidos', 'clientes', 'pos'].contains(_tab)) {
+      if (!_busy &&
+          _access == 'ready' &&
+          ['inicio', 'pedidos', 'clientes', 'pos'].contains(_tab)) {
         _refresh();
       }
     });
@@ -52,6 +57,7 @@ class _RestaurantScreenState extends State<RestaurantScreen> {
   @override
   void dispose() {
     _pollTimer?.cancel();
+    _scroll.dispose();
     super.dispose();
   }
 
@@ -117,12 +123,85 @@ class _RestaurantScreenState extends State<RestaurantScreen> {
     }
   }
 
+  void _openSection(String id, {bool openProfileDetails = false}) {
+    if (_scroll.hasClients) _scroll.jumpTo(0);
+    setState(() {
+      _tab = id;
+      _openProfileDetails = openProfileDetails;
+      _error = '';
+      _notice = '';
+    });
+  }
+
+  Widget _buildHome(PanelData panel) {
+    final restaurant = panel.restaurant;
+    final canPublish = restaurant.dishes.any((dish) => dish.available);
+    final newOrders =
+        panel.orders.where((order) => order.status == 'recibido').length;
+    final details = {
+      'pedidos':
+          newOrders == 1 ? '1 pedido nuevo' : '$newOrders pedidos nuevos',
+      'catalogo': restaurant.dishes.isEmpty
+          ? 'Crea categorías y agrega tus productos'
+          : '${restaurant.dishes.length} productos en la carta',
+      'pos': 'Caja, ventas y comprobantes',
+      'clientes': '${panel.contacts.length} contactos',
+      'perfil': 'Datos del local, publicación y códigos QR',
+    };
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text('Panel del restaurante', style: TafuTheme.serif(36)),
+        const SizedBox(height: 12),
+        if (!restaurant.published) ...[
+          RestaurantTaskCard(
+            icon: Icons.rocket_launch_outlined,
+            title: canPublish ? 'Publicar la carta' : 'Preparar la carta',
+            description: canPublish
+                ? 'Revisa los datos del local antes de publicar'
+                : 'Agrega una categoría y tu primer producto',
+            onTap: () => _openSection(
+              canPublish ? 'perfil' : 'catalogo',
+              openProfileDetails: canPublish,
+            ),
+          ),
+          const SizedBox(height: 18),
+        ],
+        LayoutBuilder(
+          builder: (context, constraints) {
+            const gap = 12.0;
+            final columns = constraints.maxWidth >= 750 ? 2 : 1;
+            final cardWidth =
+                (constraints.maxWidth - (columns - 1) * gap) / columns;
+            return Wrap(
+              spacing: gap,
+              runSpacing: gap,
+              children: [
+                for (final (id, label, icon) in _tabs)
+                  SizedBox(
+                    width: cardWidth,
+                    child: RestaurantTaskCard(
+                      icon: icon,
+                      title: label,
+                      description: details[id]!,
+                      onTap: () => _openSection(id),
+                    ),
+                  ),
+              ],
+            );
+          },
+        ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final restaurant = _data?.restaurant;
 
     return Scaffold(
       body: SingleChildScrollView(
+        controller: _scroll,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -133,12 +212,13 @@ class _RestaurantScreenState extends State<RestaurantScreen> {
                       onPressed: _busy
                           ? null
                           : () => _run(() async {
-                                await TafuRepository.instance.logoutRestaurant();
+                                await TafuRepository.instance
+                                    .logoutRestaurant();
                                 if (mounted) {
                                   setState(() {
                                     _data = null;
                                     _access = 'login';
-                                    _tab = 'pedidos';
+                                    _tab = 'inicio';
                                   });
                                 }
                               }),
@@ -154,7 +234,8 @@ class _RestaurantScreenState extends State<RestaurantScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  if (_error.isNotEmpty) TafuNoticeBanner(message: _error, isError: true),
+                  if (_error.isNotEmpty)
+                    TafuNoticeBanner(message: _error, isError: true),
                   if (_notice.isNotEmpty) TafuNoticeBanner(message: _notice),
                   if (_access == 'loading')
                     const Padding(
@@ -216,66 +297,60 @@ class _RestaurantScreenState extends State<RestaurantScreen> {
                       spacing: 12,
                       runSpacing: 8,
                       children: [
-                        Text(restaurant.name, style: TafuTheme.serif(36)),
+                        Text(restaurant.name,
+                            style: Theme.of(context).textTheme.titleMedium),
                         TafuStatusBadge(
-                          label: restaurant.published ? 'Carta publicada' : 'Carta en borrador',
+                          label: restaurant.published
+                              ? 'Carta publicada'
+                              : 'Carta en borrador',
                           positive: restaurant.published,
                         ),
                       ],
                     ),
-                    if (!restaurant.published) ...[
-                      const SizedBox(height: 6),
-                      const Text(
-                        'Agrega una categoría y un producto visible. Luego publica la carta en Perfil y QR.',
-                        style: TextStyle(color: TafuColors.muted),
-                      ),
-                    ],
                     const SizedBox(height: 18),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: SingleChildScrollView(
-                            scrollDirection: Axis.horizontal,
-                            child: Row(
-                              children: [
-                                for (final (id, label, icon) in _tabs) ...[
-                                  TafuFilterPill(
-                                    label: label,
-                                    icon: icon,
-                                    selected: _tab == id,
-                                    onTap: () => setState(() {
-                                      _tab = id;
-                                      _error = '';
-                                      _notice = '';
-                                    }),
-                                  ),
-                                  const SizedBox(width: 8),
-                                ],
-                              ],
+                    if (_tab == 'inicio') _buildHome(_data!),
+                    if (_tab != 'inicio') ...[
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: TextButton.icon(
+                          onPressed:
+                              _busy ? null : () => _openSection('inicio'),
+                          icon: const Icon(Icons.arrow_back),
+                          label: const Text('Inicio del restaurante'),
+                        ),
+                      ),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              _tabs.firstWhere((tab) => tab.$1 == _tab).$2,
+                              style: TafuTheme.serif(32),
                             ),
                           ),
-                        ),
-                        if (_tab == 'pedidos')
-                          IconButton(
-                            onPressed: _busy ? null : () => _run(_refresh),
-                            icon: const Icon(Icons.refresh),
-                            tooltip: 'Actualizar pedidos',
-                          ),
-                      ],
-                    ),
-                    const SizedBox(height: 20),
+                          if (_tab == 'pedidos')
+                            IconButton(
+                              onPressed: _busy ? null : () => _run(_refresh),
+                              icon: const Icon(Icons.refresh),
+                              tooltip: 'Actualizar pedidos',
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: 16),
+                    ],
                     if (_tab == 'pedidos')
                       OrdersTab(
                         orders: _data!.orders,
                         busy: _busy,
                         onUpdateStatus: (orderId, status) async {
                           await _run(() async {
-                            await TafuRepository.instance.updateOrderStatus(orderId, status);
+                            await TafuRepository.instance
+                                .updateOrderStatus(orderId, status);
                             await _refresh();
                           }, successMsg: 'Cambios guardados.');
                         },
                       ),
-                    if (_tab == 'clientes') ContactsTab(contacts: _data!.contacts),
+                    if (_tab == 'clientes')
+                      ContactsTab(contacts: _data!.contacts),
                     if (_tab == 'catalogo')
                       CatalogTab(
                         restaurant: restaurant,
@@ -314,7 +389,8 @@ class _RestaurantScreenState extends State<RestaurantScreen> {
                         },
                         onSaveCategory: ({id, required name}) async {
                           final ok = await _run<bool>(() async {
-                            await TafuRepository.instance.saveCategory(id: id, name: name);
+                            await TafuRepository.instance
+                                .saveCategory(id: id, name: name);
                             await _refresh();
                             return true;
                           }, successMsg: 'Cambios guardados.');
@@ -322,7 +398,8 @@ class _RestaurantScreenState extends State<RestaurantScreen> {
                         },
                         onMoveCategory: (id, direction) async {
                           await _run(() async {
-                            await TafuRepository.instance.moveCategory(id, direction);
+                            await TafuRepository.instance
+                                .moveCategory(id, direction);
                             await _refresh();
                           }, successMsg: 'Cambios guardados.');
                         },
@@ -334,14 +411,17 @@ class _RestaurantScreenState extends State<RestaurantScreen> {
                         busy: _busy,
                         onRefreshParent: _refresh,
                         onRunAction: _run,
-                        onSaveBilling: (config) => _run<BillingConfig>(() async {
-                          final saved = await TafuRepository.instance.saveBillingConfig(config);
+                        onSaveBilling: (config) =>
+                            _run<BillingConfig>(() async {
+                          final saved = await TafuRepository.instance
+                              .saveBillingConfig(config);
                           await _refresh();
                           return saved;
                         }, successMsg: 'Cambios guardados.'),
                       ),
                     if (_tab == 'perfil')
                       ProfileTab(
+                        openDetails: _openProfileDetails,
                         restaurant: restaurant,
                         links: _data!.links,
                         busy: _busy,
@@ -357,7 +437,8 @@ class _RestaurantScreenState extends State<RestaurantScreen> {
                           required published,
                         }) =>
                             _run<RestaurantData>(() async {
-                          final updated = await TafuRepository.instance.saveProfile(
+                          final updated =
+                              await TafuRepository.instance.saveProfile(
                             name: name,
                             location: location,
                             city: city,
@@ -370,11 +451,6 @@ class _RestaurantScreenState extends State<RestaurantScreen> {
                           );
                           await _refresh();
                           return updated;
-                        }, successMsg: 'Cambios guardados.'),
-                        onSaveBilling: (config) => _run<BillingConfig>(() async {
-                          final saved = await TafuRepository.instance.saveBillingConfig(config);
-                          await _refresh();
-                          return saved;
                         }, successMsg: 'Cambios guardados.'),
                       ),
                     const SizedBox(height: 48),

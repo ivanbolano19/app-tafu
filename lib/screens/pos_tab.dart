@@ -11,6 +11,7 @@ import '../utils/formatters.dart';
 import '../utils/web_download.dart';
 import '../widgets/receipt_view.dart';
 import '../widgets/tafu_widgets.dart';
+import '../widgets/restaurant_task_card.dart';
 import 'billing_tab.dart';
 
 String _differenceLabel(int value) => value == 0
@@ -40,7 +41,7 @@ class PosTab extends StatefulWidget {
 }
 
 class _PosTabState extends State<PosTab> {
-  String _tab = 'caja';
+  String _tab = 'inicio';
   PosPanelData? _pos;
   String _error = '';
   String _selectedReceiptId = '';
@@ -207,37 +208,53 @@ class _PosTabState extends State<PosTab> {
     final pos = _pos;
     final closed = (pos?.shifts.where((s) => s.closedAt != null).toList() ?? [])
       ..sort((a, b) => (b.closedAt ?? '').compareTo(a.closedAt ?? ''));
-    final selectedReceipt = pos?.receipts.where((r) => r.id == _selectedReceiptId).firstOrNull;
+    final selectedReceipt =
+        pos?.receipts.where((r) => r.id == _selectedReceiptId).firstOrNull;
     final isWide = MediaQuery.sizeOf(context).width >= 940;
+
+    if (_tab == 'inicio') {
+      return Column(
+        spacing: 12,
+        children: [
+          RestaurantTaskCard(
+            icon: Icons.payments_outlined,
+            title: 'Caja y ventas',
+            description: pos?.active == null
+                ? 'Abre caja o consulta el último turno'
+                : 'Caja abierta · Registra una venta',
+            onTap: () => setState(() => _tab = 'caja'),
+          ),
+          RestaurantTaskCard(
+            icon: Icons.description_outlined,
+            title: 'Comprobantes',
+            description:
+                'Consulta ventas y vuelve a descargar sus comprobantes',
+            onTap: () => setState(() => _tab = 'recibos'),
+          ),
+          RestaurantTaskCard(
+            icon: Icons.tune,
+            title: 'Facturación',
+            description:
+                'Configura el emisor y la plantilla de los comprobantes',
+            onTap: () => setState(() => _tab = 'plantilla'),
+          ),
+        ],
+      );
+    }
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            TafuFilterPill(
-              label: 'Caja y ventas',
-              icon: Icons.payments_outlined,
-              selected: _tab == 'caja',
-              onTap: () => setState(() => _tab = 'caja'),
-            ),
-            TafuFilterPill(
-              label: 'Comprobantes',
-              icon: Icons.description_outlined,
-              selected: _tab == 'recibos',
-              onTap: () => setState(() => _tab = 'recibos'),
-            ),
-            TafuFilterPill(
-              label: 'Facturación y caja',
-              icon: Icons.tune,
-              selected: _tab == 'plantilla',
-              onTap: () => setState(() => _tab = 'plantilla'),
-            ),
-          ],
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton.icon(
+            onPressed:
+                widget.busy ? null : () => setState(() => _tab = 'inicio'),
+            icon: const Icon(Icons.arrow_back),
+            label: const Text('Volver a punto de venta'),
+          ),
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: 12),
         if (_error.isNotEmpty)
           Row(
             children: [
@@ -282,7 +299,9 @@ class _PosTabState extends State<PosTab> {
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Expanded(flex: 2, child: _buildCashCard(pos.active, closed.firstOrNull)),
+                Expanded(
+                    flex: 2,
+                    child: _buildCashCard(pos.active, closed.firstOrNull)),
                 const SizedBox(width: 20),
                 Expanded(flex: 3, child: _buildSaleCard(pos.active)),
               ],
@@ -304,7 +323,8 @@ class _PosTabState extends State<PosTab> {
                     Container(
                       padding: const EdgeInsets.symmetric(vertical: 10),
                       decoration: const BoxDecoration(
-                        border: Border(bottom: BorderSide(color: TafuColors.line)),
+                        border:
+                            Border(bottom: BorderSide(color: TafuColors.line)),
                       ),
                       child: Wrap(
                         alignment: WrapAlignment.spaceBetween,
@@ -315,10 +335,12 @@ class _PosTabState extends State<PosTab> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(shift.cashier,
-                                  style: const TextStyle(fontWeight: FontWeight.w700)),
+                                  style: const TextStyle(
+                                      fontWeight: FontWeight.w700)),
                               Text(
                                 'Cerró ${formatColombiaDateTime(shift.closedAt ?? '')}',
-                                style: const TextStyle(color: TafuColors.muted, fontSize: 12.5),
+                                style: const TextStyle(
+                                    color: TafuColors.muted, fontSize: 12.5),
                               ),
                             ],
                           ),
@@ -326,8 +348,10 @@ class _PosTabState extends State<PosTab> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               const Text('Esperado / contado',
-                                  style: TextStyle(color: TafuColors.muted, fontSize: 12)),
-                              Text('${formatCop(shift.expected)} / ${formatCop(shift.counted ?? 0)}'),
+                                  style: TextStyle(
+                                      color: TafuColors.muted, fontSize: 12)),
+                              Text(
+                                  '${formatCop(shift.expected)} / ${formatCop(shift.counted ?? 0)}'),
                             ],
                           ),
                           Text(
@@ -352,7 +376,8 @@ class _PosTabState extends State<PosTab> {
                     if (selectedReceipt != null)
                       Expanded(
                         flex: 3,
-                        child: _buildReceiptDetail(selectedReceipt, pos.bridgeReady),
+                        child: _buildReceiptDetail(
+                            selectedReceipt, pos.bridgeReady),
                       ),
                   ],
                 )

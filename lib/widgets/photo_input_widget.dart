@@ -31,33 +31,26 @@ class _PhotoInputWidgetState extends State<PhotoInputWidget> {
 
   Future<void> _pick() async {
     setState(() => _error = '');
-    final result = await FilePicker.platform.pickFiles(
-      type: FileType.custom,
-      allowedExtensions: const ['png', 'jpg', 'jpeg', 'webp', 'avif'],
-      withData: true,
-    );
-    if (!mounted || result == null || result.files.isEmpty) return;
-    final file = result.files.first;
-    final bytes = file.bytes;
-    if (bytes == null) {
-      setState(() => _error = 'No se pudo leer la imagen seleccionada.');
-      return;
-    }
-    if (bytes.length > 12 * 1024 * 1024) {
-      setState(() => _error = 'La foto debe pesar hasta 12 MB.');
-      return;
-    }
-
-    final ext = (file.extension ?? 'png').toLowerCase();
-    final mime = switch (ext) {
-      'jpg' || 'jpeg' => 'image/jpeg',
-      'webp' => 'image/webp',
-      'avif' => 'image/avif',
-      _ => 'image/png',
-    };
-
     widget.onBusyChanged(true);
     try {
+      final result = await FilePicker.platform.pickFiles(
+        type: FileType.custom,
+        allowedExtensions: const ['png', 'jpg', 'jpeg', 'webp', 'avif'],
+        withData: true,
+      );
+      if (!mounted || result == null || result.files.isEmpty) return;
+      final file = result.files.first;
+      final bytes = file.bytes;
+      if (bytes == null || bytes.isEmpty) {
+        setState(() => _error = 'No se pudo leer la imagen seleccionada.');
+        return;
+      }
+      final mime = switch (file.extension?.toLowerCase()) {
+        'jpg' || 'jpeg' => 'image/jpeg',
+        'webp' => 'image/webp',
+        'avif' => 'image/avif',
+        _ => 'image/png',
+      };
       final url = await TafuRepository.instance.uploadPhoto(
         bytes: bytes,
         mimeType: mime,
@@ -73,7 +66,7 @@ class _PhotoInputWidgetState extends State<PhotoInputWidget> {
 
   @override
   Widget build(BuildContext context) {
-    final cutout = widget.type == 'producto';
+    final isProduct = widget.type == 'producto';
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -82,14 +75,14 @@ class _PhotoInputWidgetState extends State<PhotoInputWidget> {
             height: 150,
             width: 190,
             decoration: BoxDecoration(
-              color: cutout ? Colors.white : TafuColors.cream,
+              color: TafuColors.cream,
               borderRadius: BorderRadius.circular(12),
               border: Border.all(color: TafuColors.line),
             ),
             padding: const EdgeInsets.all(8),
             child: TafuPhoto(
               src: widget.image,
-              fit: cutout ? BoxFit.contain : BoxFit.cover,
+              fit: isProduct ? BoxFit.contain : BoxFit.cover,
               borderRadius: 8,
             ),
           ),
@@ -105,15 +98,11 @@ class _PhotoInputWidgetState extends State<PhotoInputWidget> {
               label: Text(
                 widget.busy
                     ? 'Procesando foto…'
-                    : (widget.image.isNotEmpty
-                        ? 'Cambiar foto'
-                        : cutout
-                            ? 'Subir foto de la pizza'
-                            : 'Subir foto'),
+                    : (widget.image.isNotEmpty ? 'Cambiar foto' : 'Subir foto'),
               ),
             ),
             if (widget.image.isNotEmpty)
-              OutlinedButton.icon(
+              TextButton.icon(
                 onPressed: widget.busy
                     ? null
                     : () {
@@ -125,10 +114,10 @@ class _PhotoInputWidgetState extends State<PhotoInputWidget> {
               ),
           ],
         ),
-        if (cutout) ...[
+        if (isProduct) ...[
           const SizedBox(height: 6),
           const Text(
-            'Usa una foto cenital con una sola pizza, entera y bien iluminada. Tafu aísla la pizza. Revisa el recorte antes de guardar.',
+            'Sube una foto propia en JPG, PNG o WebP. Revisa la vista previa antes de guardar.',
             style: TextStyle(color: TafuColors.muted, fontSize: 13),
           ),
         ],

@@ -11,12 +11,13 @@ import '../utils/formatters.dart';
 import '../utils/web_download.dart';
 import '../widgets/photo_input_widget.dart';
 import '../widgets/tafu_widgets.dart';
-import 'billing_tab.dart';
+import '../widgets/restaurant_task_card.dart';
 
 class ProfileTab extends StatefulWidget {
   final RestaurantData restaurant;
   final List<String> links;
   final bool busy;
+  final bool openDetails;
   final Future<RestaurantData?> Function({
     required String name,
     required String location,
@@ -28,7 +29,6 @@ class ProfileTab extends StatefulWidget {
     required bool delivery,
     required bool published,
   }) onSaveProfile;
-  final Future<BillingConfig?> Function(BillingConfig config) onSaveBilling;
 
   const ProfileTab({
     super.key,
@@ -36,7 +36,7 @@ class ProfileTab extends StatefulWidget {
     required this.links,
     required this.busy,
     required this.onSaveProfile,
-    required this.onSaveBilling,
+    this.openDetails = false,
   });
 
   @override
@@ -44,7 +44,7 @@ class ProfileTab extends StatefulWidget {
 }
 
 class _ProfileTabState extends State<ProfileTab> {
-  String _subTab = 'local';
+  late String _subTab;
   late final TextEditingController _nameCtrl;
   late final TextEditingController _locationCtrl;
   late final TextEditingController _cityCtrl;
@@ -64,6 +64,7 @@ class _ProfileTabState extends State<ProfileTab> {
   @override
   void initState() {
     super.initState();
+    _subTab = widget.openDetails ? 'local' : 'inicio';
     final r = widget.restaurant;
     _nameCtrl = TextEditingController(text: r.name);
     _locationCtrl = TextEditingController(text: r.location);
@@ -98,13 +99,15 @@ class _ProfileTabState extends State<ProfileTab> {
       data: data,
       version: QrVersions.auto,
       errorCorrectionLevel: QrErrorCorrectLevel.M,
-      eyeStyle: const QrEyeStyle(eyeShape: QrEyeShape.square, color: Colors.black),
+      eyeStyle:
+          const QrEyeStyle(eyeShape: QrEyeShape.square, color: Colors.black),
       dataModuleStyle: const QrDataModuleStyle(
         dataModuleShape: QrDataModuleShape.square,
         color: Colors.black,
       ),
     );
-    final imgData = await painter.toImageData(450, format: ui.ImageByteFormat.png);
+    final imgData =
+        await painter.toImageData(450, format: ui.ImageByteFormat.png);
     if (imgData != null) {
       downloadBytes(imgData.buffer.asUint8List(), filename, 'image/png');
     }
@@ -115,40 +118,41 @@ class _ProfileTabState extends State<ProfileTab> {
     final canPublish = widget.restaurant.dishes.any((d) => d.available);
     final isWide = MediaQuery.sizeOf(context).width >= 900;
 
+    if (_subTab == 'inicio') {
+      return Column(
+        spacing: 12,
+        children: [
+          RestaurantTaskCard(
+            icon: Icons.storefront_outlined,
+            title: 'Datos y publicación',
+            description:
+                'Edita el perfil, la foto y la visibilidad de la carta',
+            onTap: () => setState(() => _subTab = 'local'),
+          ),
+          RestaurantTaskCard(
+            icon: Icons.qr_code_2,
+            title: 'QR y enlaces',
+            description: 'Comparte la carta y genera códigos para las mesas',
+            onTap: () => setState(() => _subTab = 'enlaces'),
+          ),
+        ],
+      );
+    }
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            TafuFilterPill(
-              label: 'Datos y carta',
-              icon: Icons.storefront_outlined,
-              selected: _subTab == 'local',
-              onTap: () => setState(() => _subTab = 'local'),
-            ),
-            TafuFilterPill(
-              label: 'Facturación y caja',
-              icon: Icons.receipt_long_outlined,
-              selected: _subTab == 'facturacion',
-              onTap: () => setState(() => _subTab = 'facturacion'),
-            ),
-            TafuFilterPill(
-              label: 'QR y enlaces',
-              icon: Icons.qr_code_2,
-              selected: _subTab == 'enlaces',
-              onTap: () => setState(() => _subTab = 'enlaces'),
-            ),
-          ],
-        ),
-        const SizedBox(height: 18),
-        if (_subTab == 'facturacion')
-          BillingTab(
-            restaurant: widget.restaurant,
-            busy: widget.busy,
-            onSaveBilling: widget.onSaveBilling,
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton.icon(
+            onPressed: widget.busy || _uploading
+                ? null
+                : () => setState(() => _subTab = 'inicio'),
+            icon: const Icon(Icons.arrow_back),
+            label: const Text('Volver a perfil y QR'),
           ),
+        ),
+        const SizedBox(height: 12),
         if (_subTab == 'enlaces') _buildShareCard(),
         if (_subTab == 'local')
           isWide

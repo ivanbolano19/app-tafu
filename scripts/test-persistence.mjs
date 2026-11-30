@@ -87,6 +87,11 @@ try {
   const protectedPhoto = await fetch(origin + image, { headers: { Cookie: ownerCookie } });
   const normalized = await sharp(Buffer.from(await protectedPhoto.arrayBuffer())).metadata();
   assert.deepEqual({ width: normalized.width, height: normalized.height, alpha: normalized.hasAlpha }, { width: 960, height: 960, alpha: true });
+  const jpeg = await sharp({ create: { width: 160, height: 100, channels: 3, background: '#d3a461' } }).jpeg().toBuffer();
+  const original = await call(restaurantPath + '/fotos?tipo=producto&recorte=0', { method: 'POST', binary: jpeg, status: 201 });
+  const originalPhoto = await fetch(origin + original.image, { headers: { Cookie: ownerCookie } });
+  const originalDimensions = await sharp(Buffer.from(await originalPhoto.arrayBuffer())).metadata();
+  assert.deepEqual([originalDimensions.width, originalDimensions.height, originalDimensions.hasAlpha], [160, 100, false]);
   const profile = await call(restaurantPath + '/productos', {
     method: 'POST', data: { name: 'Plato', category, available: true, image, taxType: 'INC', taxRate: 800,
       variantes: [{ nombre: 'Mediana', precio: 12000, sku: 'QA-M' }] }

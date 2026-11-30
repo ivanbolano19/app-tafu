@@ -36,6 +36,6 @@ export async function readPhoto(store, users, req, res, path) {
 export async function uploadPhoto(media, owner, req, res, url) {
   const input = await bytes(req, 12 * 1024 * 1024);
   const { savePhoto } = await import('./procesar.mjs');
-  const image = await savePhoto(media, owner, input, url.searchParams.get('tipo') === 'producto');
+  const image = await savePhoto(media, owner, input, url.searchParams.get('tipo') === 'producto' && url.searchParams.get('recorte') !== '0');
   return json(res, 201, { image });
 }

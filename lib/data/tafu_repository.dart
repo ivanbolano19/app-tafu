@@ -615,44 +615,74 @@ class TafuRepository {
     }
     if (await _hasRemoteApi()) {
       final res = await _remoteRequest(
-        '/restaurante/fotos?tipo=$type',
+        '/restaurante/fotos?tipo=$type&recorte=0',
         method: 'POST',
         bytes: bytes,
         contentType: mimeType,
       ) as Map;
       return (res['image'] ?? '').toString();
     }
-    if (type == 'producto') {
-      if (mimeType != 'image/png' || !await _hasTransparentPixels(bytes)) {
-        throw const TafuApiException(
-          'Conecta Tafu al servidor para recortar la foto, o sube un PNG que ya tenga fondo transparente.',
-        );
-      }
-    }
-    return 'data:$mimeType;base64,${base64Encode(bytes)}';
+    return _prepareLocalPhoto(bytes, mimeType);
   }
 
-  Future<bool> _hasTransparentPixels(Uint8List bytes) async {
+  Future<String> _prepareLocalPhoto(Uint8List bytes, String mimeType) async {
+    const maxStoredBytes = 240 * 1024;
     try {
-      final codec = await ui.instantiateImageCodec(bytes, targetWidth: 128, allowUpscaling: false);
-      try {
-        final frame = await codec.getNextFrame();
-        try {
-          final pixels = await frame.image.toByteData(format: ui.ImageByteFormat.rawRgba);
-          if (pixels == null) return false;
-          for (var offset = 3; offset < pixels.lengthInBytes; offset += 4) {
-            if (pixels.getUint8(offset) < 40) return true;
-          }
-          return false;
-        } finally {
-          frame.image.dispose();
+      int? width;
+      int? height;
+      for (final size in [720, 480, 320]) {
+        final ui.Codec codec;
+        if (width == null || height == null) {
+          final buffer = await ui.ImmutableBuffer.fromUint8List(bytes);
+          codec = await ui.instantiateImageCodecWithSize(
+            buffer,
+            getTargetSize: (originalWidth, originalHeight) {
+              width = originalWidth;
+              height = originalHeight;
+              if (originalWidth * originalHeight > 40000000) {
+                throw const TafuApiException('Usa una foto de menos de 40 megapíxeles.');
+              }
+              return originalWidth >= originalHeight
+                  ? ui.TargetImageSize(width: originalWidth < size ? originalWidth : size)
+                  : ui.TargetImageSize(height: originalHeight < size ? originalHeight : size);
+            },
+          );
+        } else {
+          final landscape = width! >= height!;
+          codec = await ui.instantiateImageCodec(
+            bytes,
+            targetWidth: landscape ? size : null,
+            targetHeight: landscape ? null : size,
+            allowUpscaling: false,
+          );
         }
-      } finally {
-        codec.dispose();
+        try {
+          if (codec.frameCount != 1) {
+            throw const TafuApiException('Elige una foto sin animación.');
+          }
+          final frame = await codec.getNextFrame();
+          try {
+            if (width! <= 1050 && height! <= 1050 && bytes.length <= maxStoredBytes) {
+              return 'data:$mimeType;base64,${base64Encode(bytes)}';
+            }
+            final png = await frame.image.toByteData(format: ui.ImageByteFormat.png);
+            if (png != null && png.lengthInBytes <= maxStoredBytes) {
+              final data = png.buffer.asUint8List(png.offsetInBytes, png.lengthInBytes);
+              return 'data:image/png;base64,${base64Encode(data)}';
+            }
+          } finally {
+            frame.image.dispose();
+          }
+        } finally {
+          codec.dispose();
+        }
       }
+    } on TafuApiException {
+      rethrow;
     } catch (_) {
-      return false;
+      throw const TafuApiException('No se pudo leer la imagen. Prueba con JPG, PNG o WebP.');
     }
+    throw const TafuApiException('Usa una foto más pequeña para guardarla en este navegador.');
   }
 
   // ---- Products ----
